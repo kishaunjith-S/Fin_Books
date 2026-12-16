@@ -10,3 +10,4 @@ One short file per significant decision: the context, what we chose, and what it
 | [004](004-postgres-native-install.md) | PostgreSQL installed natively; Docker deferred to Phase 10 | Accepted |
 | [005](005-vite-proxy-instead-of-cors.md) | Vite dev proxy instead of CORS configuration | Accepted |
 | [006](006-spring-boot-4.md) | Spring Boot 4.2 instead of 3.5 | Accepted |
+| [007](007-problem-details-error-format.md) | RFC 9457 Problem Details as the API error format | Accepted |

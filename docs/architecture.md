@@ -30,7 +30,8 @@ backend/src/main/java/com/finbooks/
 ├── FinBooksApplication.java   entry point (@SpringBootApplication scans com.finbooks.*)
 ├── health/                    GET /api/health                    ✅ built
 ├── config/                    framework configuration            planned
-├── common/                    shared code: exception/, response/, util/
+├── common/
+│   └── exception/             GlobalExceptionHandler + shared exceptions   ✅ built
 ├── security/                  JWT, Spring Security               Phase 7
 ├── organization/              tenants                            Phase 3
 ├── user/
@@ -64,6 +65,8 @@ React → axios GET /api/... → Vite dev proxy (:5173) → Tomcat (:8080)
       → DispatcherServlet → Controller → Service → Repository → Hibernate → JDBC → PostgreSQL
       ← entity → DTO → Jackson JSON ← HTTP status + body
 ```
+
+If anything throws, `GlobalExceptionHandler` turns it into a Problem Details JSON body with the right status code ([ADR 007](decisions/007-problem-details-error-format.md)).
 
 In development the browser only talks to Vite. Vite forwards every `/api/*` request to Spring Boot, so there are no cross-origin (CORS) calls ([ADR 005](decisions/005-vite-proxy-instead-of-cors.md)).
 

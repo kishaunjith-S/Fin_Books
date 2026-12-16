@@ -6,16 +6,16 @@ Last updated: 2026-12-16
 
 | | |
 |---|---|
-| Phase | **1: Foundation, complete** |
-| Next phase | 2: Spring Boot fundamentals |
-| Exact next step | Design the standard API error response and a global exception handler (`common/exception`, `common/response`), then turn off stack traces in error responses |
+| Phase | **2: Spring Boot fundamentals, in progress** |
+| Done in Phase 2 | Global exception handling with Problem Details |
+| Exact next step | First full vertical slice, to be confirmed: the `organizations` table (V1 migration) → entity → repository → service → controller → DTOs + validation → tests. Practises DI, beans and the layers on real code and opens Phase 3 |
 
 ## Roadmap
 
 | Phase | Topic | Status |
 |---|---|---|
 | 1 | Foundation | ✅ Complete |
-| 2 | Spring Boot fundamentals (DI, layers, DTOs, exceptions, validation) | ⏳ Next |
+| 2 | Spring Boot fundamentals (DI, layers, DTOs, exceptions, validation) | ⏳ In progress |
 | 3 | Organizations, customers, vendors | Not started |
 | 4 | Frontend foundation (routing, layout, Tailwind, customer/vendor screens) | Not started |
 | 5 | Invoicing (items, GST, numbering, PDF) | Not started |
@@ -39,6 +39,12 @@ Last updated: 2026-12-16
 | React app (Vite) calling the backend through the dev proxy | browser shows "UP · fin-books"; build + lint pass | `5e36fe0` |
 | Project documentation | this file and the docs folder | (docs commit) |
 
+## Phase 2: completed tasks
+
+| Task | Verified by | Commit |
+|---|---|---|
+| `GlobalExceptionHandler` + `ResourceNotFoundException` (404) + `ConflictException` (409), Problem Details format, stack traces off | 7 `@WebMvcTest` tests; live app returns Problem Details for 404 and 405 | (this commit) |
+
 ## Dependencies introduced
 
 | Where | Dependency | Why |
@@ -58,7 +64,6 @@ Last updated: 2026-12-16
 
 | Issue | Plan |
 |---|---|
-| Error responses include Java stack traces (DevTools default in development) | Fixed by the global exception handler in Phase 2 |
 | `FinBooksApplicationTests` needs the local PostgreSQL running | Separate test database or Testcontainers when repository tests arrive |
 | Mockito "self-attaching" warning when running tests | Configure Mockito as a Java agent when Mockito tests are added |
 | Flyway warns "No migrations found" | Goes away with `V1__create_organizations.sql` in Phase 3 |
@@ -70,5 +75,6 @@ Last updated: 2026-12-16
 
 | Area | Tests | Status |
 |---|---|---|
-| Backend | `FinBooksApplicationTests` (context loads) | ✅ 1/1 passing |
+| Backend | `FinBooksApplicationTests` (context loads, needs PostgreSQL) | ✅ 1/1 passing |
+| Backend | `GlobalExceptionHandlerTest` (web layer only, no database) | ✅ 7/7 passing |
 | Frontend | none yet | — |

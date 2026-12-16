@@ -19,7 +19,7 @@ The rules this codebase follows. Architecture details are in [docs/architecture.
 - **Layers:** controllers handle HTTP; services hold business rules and `@Transactional` boundaries; repositories only access data.
 - A module uses another module through its service, never its repository.
 - Validate input with Bean Validation (`@Valid`, `@NotBlank`, ...) and again in services for business rules.
-- Errors go through one global exception handler with a consistent JSON error format and meaningful status codes (400, 401, 403, 404, 409, 500). Stack traces are never sent to clients outside development.
+- Errors go through `common/exception/GlobalExceptionHandler` and use RFC 9457 Problem Details (`title`, `status`, `detail`, plus `fieldErrors` for validation) with meaningful status codes (400, 401, 403, 404, 409, 500). Throw `ResourceNotFoundException` or `ConflictException` from services instead of building error responses in controllers. Stack traces are never sent to clients.
 - List endpoints support pagination and sorting.
 - Do not add a dependency without explaining why it is needed.
 
