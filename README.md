@@ -8,7 +8,7 @@ A full-stack accounting and financial management app inspired by Zoho Books, bui
 |---|---|
 | Backend | Java 21, Spring Boot 4.2, Maven |
 | Database | PostgreSQL 18, Spring Data JPA (Hibernate), Flyway |
-| Frontend | React, Vite, Tailwind CSS (planned) |
+| Frontend | React 19, Vite, Axios (Tailwind CSS and React Router planned) |
 
 The backend is a **modular monolith**: one deployable application, split into feature modules (`customer`, `invoice`, `payment`, ...) under `com.finbooks`.
 
@@ -17,7 +17,7 @@ The backend is a **modular monolith**: one deployable application, split into fe
 ```
 Fin_Books/
 ├── backend/     Spring Boot API (com.finbooks)
-├── frontend/    React app (coming soon)
+├── frontend/    React app (Vite)
 └── docs/        Architecture, database design and progress notes (coming soon)
 ```
 
@@ -69,6 +69,18 @@ cd backend
 .\mvnw.cmd test
 ```
 
+## Running the frontend
+
+Requirements: Node.js 20 or newer. Run npm commands from inside `frontend\`:
+
+```powershell
+cd frontend
+npm install
+npm run dev
+```
+
+Open http://localhost:5173. The page shows the backend status, so start the backend first. During development Vite forwards every `/api/...` request to Spring Boot on port 8080 (see `frontend/vite.config.js`).
+
 ## Status
 
-Phase 1 (Foundation): backend scaffolded with a health-check endpoint and connected to PostgreSQL through Flyway. The React app is next.
+Phase 1 (Foundation): Spring Boot backend with a health check, connected to PostgreSQL through Flyway; React frontend calling the backend through the Vite dev proxy.
