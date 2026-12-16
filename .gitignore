@@ -1,0 +1,26 @@
+# --- Secrets: never commit real credentials ---
+.env
+.env.*
+!.env.example
+
+# --- Frontend (Node / Vite) ---
+node_modules/
+dist/
+
+# --- Backend build output (backend/.gitignore also covers this) ---
+target/
+
+# --- IDEs and editors ---
+.idea/
+*.iml
+.vscode/
+*.swp
+
+# --- Operating system files ---
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# --- Logs ---
+*.log
+logs/
