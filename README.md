@@ -7,7 +7,7 @@ A full-stack accounting and financial management app inspired by Zoho Books, bui
 | Layer | Technology |
 |---|---|
 | Backend | Java 21, Spring Boot 4.2, Maven |
-| Database | PostgreSQL, Flyway (planned) |
+| Database | PostgreSQL 18, Spring Data JPA (Hibernate), Flyway |
 | Frontend | React, Vite, Tailwind CSS (planned) |
 
 The backend is a **modular monolith**: one deployable application, split into feature modules (`customer`, `invoice`, `payment`, ...) under `com.finbooks`.
@@ -23,7 +23,27 @@ Fin_Books/
 
 ## Running the backend
 
-Requirements: Java 21. Maven is downloaded by the included wrapper.
+Requirements: Java 21 and PostgreSQL 18. Maven is downloaded by the included wrapper.
+
+### One-time database setup
+
+1. Create the app's database user and database (asks for the `postgres` password, then a new password for `finbooks_app`):
+
+   ```powershell
+   & "C:\Program Files\PostgreSQL\18\bin\psql.exe" -U postgres -f docs\setup\create-database.sql
+   ```
+
+2. Save that `finbooks_app` password in `backend\.env` (Git ignores this file):
+
+   ```powershell
+   powershell -ExecutionPolicy Bypass -File docs\setup\set-db-password.ps1
+   ```
+
+   `backend\.env.example` lists every setting the app reads.
+
+### Start it
+
+Run Maven commands from inside `backend\`:
 
 ```powershell
 cd backend
@@ -51,4 +71,4 @@ cd backend
 
 ## Status
 
-Phase 1 (Foundation): backend scaffolded with a health-check endpoint. PostgreSQL and the React app are next.
+Phase 1 (Foundation): backend scaffolded with a health-check endpoint and connected to PostgreSQL through Flyway. The React app is next.
