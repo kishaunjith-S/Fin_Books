@@ -33,7 +33,7 @@ backend/src/main/java/com/finbooks/
 ├── common/
 │   └── exception/             GlobalExceptionHandler + shared exceptions   ✅ built
 ├── security/                  JWT, Spring Security               Phase 7
-├── organization/              tenants                            Phase 3
+├── organization/              tenants: GET/PUT /api/organization  ✅ built
 ├── user/
 ├── customer/  vendor/  item/
 ├── invoice/   payment/  expense/
@@ -85,7 +85,7 @@ The browser is untrusted: anything the frontend checks, the backend checks again
 
 ## 5. Multi-tenancy (organizations)
 
-Every business table gets an `organization_id` from Phase 3 onwards ([ADR 003](decisions/003-organization-id-from-phase-3.md)). Until login exists, the backend uses one seeded default organization. In Phase 7 the organization comes from the JWT instead; the tables and queries do not change.
+Every business table gets an `organization_id` from Phase 3 onwards ([ADR 003](decisions/003-organization-id-from-phase-3.md)). Services ask `organization/CurrentOrganizationProvider` which organization the request is for. Today it returns `finbooks.default-organization-id` (the seeded organization, id 1). In Phase 7 it reads the logged-in user's JWT instead; no other class changes. The organization is never taken from the request body or URL.
 
 ## 6. Configuration and secrets
 

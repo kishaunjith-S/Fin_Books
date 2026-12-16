@@ -7,8 +7,8 @@ Last updated: 2026-12-16
 | | |
 |---|---|
 | Phase | **2: Spring Boot fundamentals, in progress** |
-| Done in Phase 2 | Global exception handling with Problem Details |
-| Exact next step | First full vertical slice, to be confirmed: the `organizations` table (V1 migration) → entity → repository → service → controller → DTOs + validation → tests. Practises DI, beans and the layers on real code and opens Phase 3 |
+| Done in Phase 2 | Global exception handling with Problem Details; Organization vertical slice (first migration, entity, repository, service, controller, DTOs, validation, Mockito tests) |
+| Exact next step | Customer module (Phase 3), to be confirmed: design the `customers` table with `organization_id`, then full CRUD with search and pagination |
 
 ## Roadmap
 
@@ -43,7 +43,9 @@ Last updated: 2026-12-16
 
 | Task | Verified by | Commit |
 |---|---|---|
-| `GlobalExceptionHandler` + `ResourceNotFoundException` (404) + `ConflictException` (409), Problem Details format, stack traces off | 7 `@WebMvcTest` tests; live app returns Problem Details for 404 and 405 | (this commit) |
+| `GlobalExceptionHandler` + `ResourceNotFoundException` (404) + `ConflictException` (409), Problem Details format, stack traces off | 7 `@WebMvcTest` tests; live app returns Problem Details for 404 and 405 | `526c901` |
+| `organizations` table (V1) + default organization (V2) | Flyway applied v1 and v2; Hibernate `validate` passes | (this commit) |
+| Organization entity, repository, service, controller, DTOs; `CurrentOrganizationProvider`; `GET`/`PUT /api/organization` | 5 Mockito service tests + 3 controller tests; live GET 200, PUT 200 (trimmed name, upper-cased GSTIN), invalid PUT 400 with fieldErrors | (this commit) |
 
 ## Dependencies introduced
 
@@ -64,9 +66,9 @@ Last updated: 2026-12-16
 
 | Issue | Plan |
 |---|---|
-| `FinBooksApplicationTests` needs the local PostgreSQL running | Separate test database or Testcontainers when repository tests arrive |
+| `FinBooksApplicationTests` uses your development database (it needs PostgreSQL running and applies migrations to `fin_books`) | Separate test database or Testcontainers when repository tests arrive |
+| No check that a GSTIN's first two digits match the organization's `state_code` | Add as a business rule when GST logic arrives in Phase 5 |
 | Mockito "self-attaching" warning when running tests | Configure Mockito as a Java agent when Mockito tests are added |
-| Flyway warns "No migrations found" | Goes away with `V1__create_organizations.sql` in Phase 3 |
 | Plain CSS in `frontend/src/index.css` | Replaced by Tailwind CSS in Phase 4 |
 | No CORS configuration (dev proxy only) | Needed only if frontend and backend are deployed on different domains |
 | `.env` is found relative to the start folder, so the backend must start from `backend/` | Accepted; documented in the README |
@@ -77,4 +79,6 @@ Last updated: 2026-12-16
 |---|---|---|
 | Backend | `FinBooksApplicationTests` (context loads, needs PostgreSQL) | ✅ 1/1 passing |
 | Backend | `GlobalExceptionHandlerTest` (web layer only, no database) | ✅ 7/7 passing |
+| Backend | `OrganizationServiceTest` (Mockito, no Spring) | ✅ 5/5 passing |
+| Backend | `OrganizationControllerTest` (web layer, mocked service) | ✅ 3/3 passing |
 | Frontend | none yet | — |

@@ -9,8 +9,8 @@ Last updated: 2026-12-16 (end of Phase 1)
 | Server | PostgreSQL 18, local Windows service, port 5432 |
 | Database | `fin_books` (UTF8), owned by `finbooks_app` |
 | App login | `finbooks_app` (not a superuser) |
-| Tables | `flyway_schema_history` only (created by Flyway) |
-| Migrations | none yet; the first arrives with `organizations` in Phase 3 |
+| Tables | `organizations`, plus `flyway_schema_history` (Flyway's own) |
+| Migrations | `V1__create_organizations.sql`, `V2__seed_default_organization.sql` |
 
 Setup script: [setup/create-database.sql](setup/create-database.sql).
 
@@ -23,7 +23,11 @@ Setup script: [setup/create-database.sql](setup/create-database.sql).
 
 Why not let Hibernate generate tables: see [ADR 002](decisions/002-flyway-owns-schema.md).
 
-## 3. Conventions (proposed; confirm when Phase 3 starts)
+## 3. Conventions
+
+Confirmed with the `organizations` table: `BIGINT` identity keys, snake_case, `TIMESTAMPTZ` audit columns, named constraints. Codes such as state and currency use `VARCHAR` + a `CHECK` on the format instead of `CHAR(n)`: PostgreSQL recommends `VARCHAR`/`TEXT`, and Hibernate's schema validation maps Java `String` to `VARCHAR`.
+
+Constraint names: `uq_<table>_<column>` (unique), `ck_<table>_<rule>` (check), `fk_<table>_<column>` (foreign key).
 
 | Topic | Convention | Reason |
 |---|---|---|
@@ -41,7 +45,27 @@ Why not let Hibernate generate tables: see [ADR 002](decisions/002-flyway-owns-s
 | Status values | `VARCHAR` + `CHECK` constraint, mapped to a Java enum | readable in SQL, safe to reorder the enum |
 | Deleting records | prefer status changes (Void) or soft delete for financial records | accounting history must not disappear |
 
-## 4. Planned tables by phase
+## 4. Tables
+
+### organizations (V1)
+
+The business using Fin_Books. Every business table will reference it.
+
+| Column | Type | Rules | Notes |
+|---|---|---|---|
+| `id` | `BIGINT GENERATED ALWAYS AS IDENTITY` | primary key | |
+| `name` | `VARCHAR(150)` | `NOT NULL`, not blank | shown on invoices |
+| `gstin` | `VARCHAR(15)` | `UNIQUE`, GSTIN format check, nullable | NULL = not GST-registered |
+| `state_code` | `VARCHAR(2)` | `NOT NULL`, two digits | GST state code; decides CGST+SGST vs IGST |
+| `currency_code` | `VARCHAR(3)` | `NOT NULL DEFAULT 'INR'`, `^[A-Z]{3}$` | not editable after creation |
+| `created_at` | `TIMESTAMPTZ` | `NOT NULL DEFAULT now()` | |
+| `updated_at` | `TIMESTAMPTZ` | `NOT NULL DEFAULT now()` | set by the entity on every profile update |
+
+Seed (V2): `Demo Company`, state `29`, `INR`, id 1. `finbooks.default-organization-id=1` points the app at it until login exists.
+
+No foreign keys or extra indexes yet: the primary key and the unique GSTIN constraint each create an index automatically.
+
+## 5. Planned tables by phase
 
 | Phase | Tables |
 |---|---|
