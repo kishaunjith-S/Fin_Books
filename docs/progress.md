@@ -1,0 +1,74 @@
+# Fin_Books Progress Tracker
+
+Last updated: 2026-12-16
+
+## Current position
+
+| | |
+|---|---|
+| Phase | **1: Foundation, complete** |
+| Next phase | 2: Spring Boot fundamentals |
+| Exact next step | Design the standard API error response and a global exception handler (`common/exception`, `common/response`), then turn off stack traces in error responses |
+
+## Roadmap
+
+| Phase | Topic | Status |
+|---|---|---|
+| 1 | Foundation | ✅ Complete |
+| 2 | Spring Boot fundamentals (DI, layers, DTOs, exceptions, validation) | ⏳ Next |
+| 3 | Organizations, customers, vendors | Not started |
+| 4 | Frontend foundation (routing, layout, Tailwind, customer/vendor screens) | Not started |
+| 5 | Invoicing (items, GST, numbering, PDF) | Not started |
+| 6 | Payments and expenses | Not started |
+| 7 | Authentication and security (JWT, roles, organization isolation) | Not started |
+| 8 | Dashboard and reports | Not started |
+| 9 | Advanced accounting (double entry, ledger, trial balance) | Not started |
+| 10 | Production readiness (Docker, deployment, performance) | Not started |
+
+## Phase 1: completed tasks
+
+| Task | Verified by | Commit |
+|---|---|---|
+| Architecture, communication and responsibilities explained | discussion | — |
+| Java 21 installed, `JAVA_HOME` updated | app reports "using Java 21" | — |
+| Spring Boot 4.2 backend generated (`com.finbooks`) | app starts on 8080 | `244a4e4` |
+| `GET /api/health` | 200 + `{"status":"UP",...}`; POST → 405 | `244a4e4` |
+| Git repository + GitHub remote | push to `origin/main` | `244a4e4` |
+| PostgreSQL 18 + `finbooks_app` role + `fin_books` database | HikariCP connects; Flyway creates history table | `dc50e30` |
+| JPA + Flyway configured, secrets in `.env` | `mvnw test` passes (1/1) | `dc50e30` |
+| React app (Vite) calling the backend through the dev proxy | browser shows "UP · fin-books"; build + lint pass | `5e36fe0` |
+| Project documentation | this file and the docs folder | (docs commit) |
+
+## Dependencies introduced
+
+| Where | Dependency | Why |
+|---|---|---|
+| backend | spring-boot-starter-webmvc | REST controllers, Tomcat, Jackson |
+| backend | spring-boot-starter-validation | Bean Validation annotations |
+| backend | spring-boot-devtools (dev only) | automatic restart |
+| backend | spring-boot-starter-data-jpa | Hibernate, Spring Data repositories, HikariCP |
+| backend | spring-boot-starter-flyway + flyway-database-postgresql | schema migrations |
+| backend | postgresql (runtime) | JDBC driver |
+| frontend | react, react-dom | UI library |
+| frontend | vite, @vitejs/plugin-react | dev server and build |
+| frontend | axios | HTTP client with interceptors |
+| frontend | oxlint (dev) | linter |
+
+## Known issues and technical debt
+
+| Issue | Plan |
+|---|---|
+| Error responses include Java stack traces (DevTools default in development) | Fixed by the global exception handler in Phase 2 |
+| `FinBooksApplicationTests` needs the local PostgreSQL running | Separate test database or Testcontainers when repository tests arrive |
+| Mockito "self-attaching" warning when running tests | Configure Mockito as a Java agent when Mockito tests are added |
+| Flyway warns "No migrations found" | Goes away with `V1__create_organizations.sql` in Phase 3 |
+| Plain CSS in `frontend/src/index.css` | Replaced by Tailwind CSS in Phase 4 |
+| No CORS configuration (dev proxy only) | Needed only if frontend and backend are deployed on different domains |
+| `.env` is found relative to the start folder, so the backend must start from `backend/` | Accepted; documented in the README |
+
+## Testing status
+
+| Area | Tests | Status |
+|---|---|---|
+| Backend | `FinBooksApplicationTests` (context loads) | ✅ 1/1 passing |
+| Frontend | none yet | — |

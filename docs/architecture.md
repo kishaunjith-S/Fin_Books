@@ -1,0 +1,122 @@
+# Fin_Books Architecture
+
+Last updated: 2026-12-16 (end of Phase 1)
+
+## 1. Overview
+
+Fin_Books is three programs that talk over the network:
+
+```
+┌─────────────────┐   HTTP + JSON    ┌──────────────────────────┐   SQL (JDBC)   ┌────────────┐
+│  React app      │ ───────────────▶ │  Spring Boot backend     │ ─────────────▶ │ PostgreSQL │
+│  (in browser)   │ ◀─────────────── │  (one Java process)      │ ◀───────────── │ fin_books  │
+└─────────────────┘                  └──────────────────────────┘                └────────────┘
+   screens, input,                      business rules, security,                 stores data,
+   display formatting                   money maths, validation                   enforces constraints
+```
+
+| Part | Technology | Dev address |
+|---|---|---|
+| Frontend | React 19, Vite, Axios | http://localhost:5173 |
+| Backend | Java 21, Spring Boot 4.2, Maven | http://localhost:8080 |
+| Database | PostgreSQL 18, Flyway, Hibernate (JPA) | localhost:5432, database `fin_books` |
+
+## 2. Backend: modular monolith
+
+One deployable application, split into feature modules with clear boundaries ([ADR 001](decisions/001-modular-monolith.md)).
+
+```
+backend/src/main/java/com/finbooks/
+├── FinBooksApplication.java   entry point (@SpringBootApplication scans com.finbooks.*)
+├── health/                    GET /api/health                    ✅ built
+├── config/                    framework configuration            planned
+├── common/                    shared code: exception/, response/, util/
+├── security/                  JWT, Spring Security               Phase 7
+├── organization/              tenants                            Phase 3
+├── user/
+├── customer/  vendor/  item/
+├── invoice/   payment/  expense/
+├── accounting/                chart of accounts, journals        Phase 9
+└── reports/
+```
+
+Every class must live under `com.finbooks`, or component scanning will not find it.
+
+### Layers inside a module
+
+```
+Controller   HTTP in/out, input validation, status codes
+Service      business rules, transactions (@Transactional)
+Repository   database access (Spring Data JPA interface)
+Entity       Java class mapped to a table (never returned by the API)
+DTO          request/response shapes (records), the API contract
+```
+
+### Rules between modules
+
+- A module uses another module only through its **service**, never its repository. Example: `InvoiceService` calls `CustomerService`, not `CustomerRepository`, so customer rules (including organization checks) live in one place.
+- Entities never leave the backend. Controllers return DTOs.
+
+## 3. Request lifecycle
+
+```
+React → axios GET /api/... → Vite dev proxy (:5173) → Tomcat (:8080)
+      → DispatcherServlet → Controller → Service → Repository → Hibernate → JDBC → PostgreSQL
+      ← entity → DTO → Jackson JSON ← HTTP status + body
+```
+
+In development the browser only talks to Vite. Vite forwards every `/api/*` request to Spring Boot, so there are no cross-origin (CORS) calls ([ADR 005](decisions/005-vite-proxy-instead-of-cors.md)).
+
+## 4. Responsibilities
+
+| Concern | Frontend | Backend |
+|---|---|---|
+| Validation | instant feedback | enforces every rule again |
+| Money, GST, totals | live preview only | calculates with `BigDecimal`; ignores client totals |
+| Invoice numbers, status changes | display | generates and enforces |
+| Organization | never decides | taken from the logged-in user's token |
+| Permissions | hides menus | rejects with 403 |
+| Formatting (₹, dates) | yes | sends plain values |
+
+The browser is untrusted: anything the frontend checks, the backend checks again.
+
+## 5. Multi-tenancy (organizations)
+
+Every business table gets an `organization_id` from Phase 3 onwards ([ADR 003](decisions/003-organization-id-from-phase-3.md)). Until login exists, the backend uses one seeded default organization. In Phase 7 the organization comes from the JWT instead; the tables and queries do not change.
+
+## 6. Configuration and secrets
+
+- `backend/src/main/resources/application.properties` holds settings, with placeholders like `${DB_PASSWORD}`.
+- Real values live in `backend/.env` (git-ignored), imported through `spring.config.import=optional:file:.env[.properties]`. The app must be started from `backend/` for this relative path to resolve.
+- `backend/.env.example` lists every key with fake values and is committed.
+- The app connects as `finbooks_app`, a non-superuser role that owns only the `fin_books` database.
+
+## 7. Database schema management
+
+Flyway owns the schema: every change is a versioned SQL file in `backend/src/main/resources/db/migration/`. Hibernate runs with `ddl-auto=validate` and only checks that entities match the tables ([ADR 002](decisions/002-flyway-owns-schema.md)). See [database-design.md](database-design.md).
+
+## 8. Frontend structure
+
+```
+frontend/src/
+├── main.jsx       mounts <App/>
+├── App.jsx        currently: backend status card
+├── api/
+│   └── client.js  shared Axios instance (baseURL /api); JWT interceptor goes here in Phase 7
+├── components/    shared UI (Table, Modal, ...)          Phase 4
+├── layouts/       sidebar + top bar                       Phase 4
+├── features/      one folder per feature (customers/, invoices/, ...)
+└── routes/        React Router setup                      Phase 4
+```
+
+## 9. Local development
+
+| Task | Folder | Command |
+|---|---|---|
+| Run backend | `backend/` | `.\mvnw.cmd spring-boot:run` |
+| Backend tests | `backend/` | `.\mvnw.cmd test` |
+| Run frontend | `frontend/` | `npm run dev` |
+| Frontend build | `frontend/` | `npm run build` |
+| Git | anywhere in the repo | `git ...` |
+
+PostgreSQL runs as a Windows service ([ADR 004](decisions/004-postgres-native-install.md)).

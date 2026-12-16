@@ -18,8 +18,14 @@ The backend is a **modular monolith**: one deployable application, split into fe
 Fin_Books/
 ├── backend/     Spring Boot API (com.finbooks)
 ├── frontend/    React app (Vite)
-└── docs/        Architecture, database design and progress notes (coming soon)
+└── docs/        Architecture, database design, decisions and progress
 ```
+
+- [PROJECT_GUIDELINES.md](PROJECT_GUIDELINES.md): the rules this codebase follows
+- [docs/architecture.md](docs/architecture.md): how the pieces fit together
+- [docs/database-design.md](docs/database-design.md): schema conventions and planned tables
+- [docs/decisions/](docs/decisions/): why the big choices were made
+- [docs/progress.md](docs/progress.md): what is done and what is next
 
 ## Running the backend
 

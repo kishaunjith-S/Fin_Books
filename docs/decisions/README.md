@@ -1,0 +1,12 @@
+# Architecture Decision Records
+
+One short file per significant decision: the context, what we chose, and what it costs. When a decision changes, add a new record that supersedes the old one instead of rewriting history.
+
+| # | Decision | Status |
+|---|---|---|
+| [001](001-modular-monolith.md) | Modular monolith, not microservices | Accepted |
+| [002](002-flyway-owns-schema.md) | Flyway owns the schema; Hibernate only validates | Accepted |
+| [003](003-organization-id-from-phase-3.md) | Add `organization_id` to business tables from Phase 3 | Accepted |
+| [004](004-postgres-native-install.md) | PostgreSQL installed natively; Docker deferred to Phase 10 | Accepted |
+| [005](005-vite-proxy-instead-of-cors.md) | Vite dev proxy instead of CORS configuration | Accepted |
+| [006](006-spring-boot-4.md) | Spring Boot 4.2 instead of 3.5 | Accepted |
