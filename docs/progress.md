@@ -6,17 +6,17 @@ Last updated: 2026-12-16
 
 | | |
 |---|---|
-| Phase | **2: Spring Boot fundamentals, in progress** |
-| Done in Phase 2 | Global exception handling with Problem Details; Organization vertical slice (first migration, entity, repository, service, controller, DTOs, validation, Mockito tests) |
-| Exact next step | Customer module (Phase 3), to be confirmed: design the `customers` table with `organization_id`, then full CRUD with search and pagination |
+| Phase | **3: Organizations, customers, vendors, in progress** |
+| Done in Phase 3 | Organization profile; Customer module (CRUD, search, filters, pagination, activate/deactivate, delete) |
+| Exact next step | Vendor module, to be confirmed. It follows the Customer pattern closely, so a good candidate for writing it yourself with hints and a code review |
 
 ## Roadmap
 
 | Phase | Topic | Status |
 |---|---|---|
 | 1 | Foundation | ✅ Complete |
-| 2 | Spring Boot fundamentals (DI, layers, DTOs, exceptions, validation) | ⏳ In progress |
-| 3 | Organizations, customers, vendors | Not started |
+| 2 | Spring Boot fundamentals (DI, layers, DTOs, exceptions, validation) | ✅ Complete (practised through the Organization and Customer modules) |
+| 3 | Organizations, customers, vendors | ⏳ In progress: organizations ✅, customers ✅, vendors next |
 | 4 | Frontend foundation (routing, layout, Tailwind, customer/vendor screens) | Not started |
 | 5 | Invoicing (items, GST, numbering, PDF) | Not started |
 | 6 | Payments and expenses | Not started |
@@ -45,7 +45,15 @@ Last updated: 2026-12-16
 |---|---|---|
 | `GlobalExceptionHandler` + `ResourceNotFoundException` (404) + `ConflictException` (409), Problem Details format, stack traces off | 7 `@WebMvcTest` tests; live app returns Problem Details for 404 and 405 | `526c901` |
 | `organizations` table (V1) + default organization (V2) | Flyway applied v1 and v2; Hibernate `validate` passes | (this commit) |
-| Organization entity, repository, service, controller, DTOs; `CurrentOrganizationProvider`; `GET`/`PUT /api/organization` | 5 Mockito service tests + 3 controller tests; live GET 200, PUT 200 (trimmed name, upper-cased GSTIN), invalid PUT 400 with fieldErrors | (this commit) |
+| Organization entity, repository, service, controller, DTOs; `CurrentOrganizationProvider`; `GET`/`PUT /api/organization` | 5 Mockito service tests + 3 controller tests; live GET 200, PUT 200 (trimmed name, upper-cased GSTIN), invalid PUT 400 with fieldErrors | `1c7842f` |
+
+## Phase 3: completed tasks
+
+| Task | Verified by | Commit |
+|---|---|---|
+| `customers` table (V3): FK to organizations with RESTRICT, per-organization unique name (case-insensitive index) and GSTIN, format checks | Flyway applied v3; Hibernate `validate` passes; repository test proves the database rejects a duplicate name | (customer commit) |
+| Customer entity (`@ManyToOne` LAZY organization, enum, `@PrePersist`/`@PreUpdate`), repository, search specifications | 9 `@DataJpaTest` tests against PostgreSQL (isolation, search, filters, paging, constraints) | (customer commit) |
+| `CustomerService` + `CustomerController`: list/get/create/update/activate/deactivate/delete; `PageResponse`; `BadRequestException` (400) and database-constraint → 409 mapping | 9 Mockito service tests + 7 controller tests; live: 201 + Location, 409 duplicate, search, paging, 400 bad sort, 404, deactivate/activate, 204 delete | (customer commit) |
 
 ## Dependencies introduced
 
@@ -66,7 +74,7 @@ Last updated: 2026-12-16
 
 | Issue | Plan |
 |---|---|
-| `FinBooksApplicationTests` uses your development database (it needs PostgreSQL running and applies migrations to `fin_books`) | Separate test database or Testcontainers when repository tests arrive |
+| `FinBooksApplicationTests` and `CustomerRepositoryTest` use the development database (PostgreSQL must be running; migrations are applied to `fin_books`). Repository tests roll back their rows, but identity ids they used are not reused | Separate `fin_books_test` database or Testcontainers |
 | No check that a GSTIN's first two digits match the organization's `state_code` | Add as a business rule when GST logic arrives in Phase 5 |
 | Mockito "self-attaching" warning when running tests | Configure Mockito as a Java agent when Mockito tests are added |
 | Plain CSS in `frontend/src/index.css` | Replaced by Tailwind CSS in Phase 4 |
@@ -81,4 +89,8 @@ Last updated: 2026-12-16
 | Backend | `GlobalExceptionHandlerTest` (web layer only, no database) | ✅ 7/7 passing |
 | Backend | `OrganizationServiceTest` (Mockito, no Spring) | ✅ 5/5 passing |
 | Backend | `OrganizationControllerTest` (web layer, mocked service) | ✅ 3/3 passing |
+| Backend | `CustomerServiceTest` (Mockito) | ✅ 9/9 passing |
+| Backend | `CustomerControllerTest` (web layer, mocked service) | ✅ 7/7 passing |
+| Backend | `CustomerRepositoryTest` (`@DataJpaTest`, real PostgreSQL, rolled back) | ✅ 9/9 passing |
+| **Backend total** | | **✅ 41/41** |
 | Frontend | none yet | — |

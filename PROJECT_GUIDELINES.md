@@ -20,7 +20,8 @@ The rules this codebase follows. Architecture details are in [docs/architecture.
 - A module uses another module through its service, never its repository.
 - Validate input with Bean Validation (`@Valid`, `@NotBlank`, ...) and again in services for business rules.
 - Errors go through `common/exception/GlobalExceptionHandler` and use RFC 9457 Problem Details (`title`, `status`, `detail`, plus `fieldErrors` for validation) with meaningful status codes (400, 401, 403, 404, 409, 500). Throw `ResourceNotFoundException` or `ConflictException` from services instead of building error responses in controllers. Stack traces are never sent to clients.
-- List endpoints support pagination and sorting.
+- List endpoints support pagination and sorting and return `common/response/PageResponse`. Sorting is limited to a whitelist of fields (anything else → 400), and page size is capped at 100.
+- Every repository lookup of business data includes the organization (`findByIdAndOrganizationId`). A record from another organization is reported as 404, never 403.
 - Do not add a dependency without explaining why it is needed.
 
 ## 3. Money and accounting

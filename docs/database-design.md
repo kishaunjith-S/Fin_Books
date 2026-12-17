@@ -9,8 +9,8 @@ Last updated: 2026-12-16 (end of Phase 1)
 | Server | PostgreSQL 18, local Windows service, port 5432 |
 | Database | `fin_books` (UTF8), owned by `finbooks_app` |
 | App login | `finbooks_app` (not a superuser) |
-| Tables | `organizations`, plus `flyway_schema_history` (Flyway's own) |
-| Migrations | `V1__create_organizations.sql`, `V2__seed_default_organization.sql` |
+| Tables | `organizations`, `customers`, plus `flyway_schema_history` (Flyway's own) |
+| Migrations | `V1__create_organizations.sql`, `V2__seed_default_organization.sql`, `V3__create_customers.sql` |
 
 Setup script: [setup/create-database.sql](setup/create-database.sql).
 
@@ -65,11 +65,43 @@ Seed (V2): `Demo Company`, state `29`, `INR`, id 1. `finbooks.default-organizati
 
 No foreign keys or extra indexes yet: the primary key and the unique GSTIN constraint each create an index automatically.
 
+### customers (V3)
+
+People and businesses an organization sells to. First table owned by an organization.
+
+| Column | Type | Rules | Notes |
+|---|---|---|---|
+| `id` | `BIGINT GENERATED ALWAYS AS IDENTITY` | primary key | |
+| `organization_id` | `BIGINT` | `NOT NULL`, FK → `organizations(id)` `ON DELETE RESTRICT` | tenant; never taken from the request |
+| `customer_type` | `VARCHAR(10)` | `NOT NULL`, `IN ('BUSINESS','INDIVIDUAL')` | Java enum stored by name |
+| `display_name` | `VARCHAR(150)` | `NOT NULL`, not blank, unique per organization ignoring case | |
+| `company_name` | `VARCHAR(150)` | nullable | |
+| `email` | `VARCHAR(254)` | nullable | |
+| `phone` | `VARCHAR(20)` | nullable | text, keeps `+` and leading zeros |
+| `gstin` | `VARCHAR(15)` | nullable, GSTIN format, `UNIQUE (organization_id, gstin)` | |
+| `state_code` | `VARCHAR(2)` | `NOT NULL`, two digits | place of supply for GST |
+| `billing_address_line1` / `_line2` | `VARCHAR(200)` | nullable | |
+| `billing_city` | `VARCHAR(100)` | nullable | |
+| `billing_postal_code` | `VARCHAR(6)` | nullable, `^[0-9]{6}$` | PIN code |
+| `payment_terms_days` | `SMALLINT` | `NOT NULL DEFAULT 0`, 0–365 | due date = invoice date + this |
+| `active` | `BOOLEAN` | `NOT NULL DEFAULT TRUE` | deactivate instead of deleting |
+| `created_at`, `updated_at` | `TIMESTAMPTZ` | `NOT NULL DEFAULT now()` | set by `@PrePersist` / `@PreUpdate` |
+
+Indexes:
+- `uq_customers_organization_id_display_name` — unique index on `(organization_id, lower(display_name))`. An index, not a constraint, because constraints cannot contain expressions like `lower()`.
+- `uq_customers_organization_id_gstin` — from the unique constraint.
+- Both start with `organization_id`, so "this organization's customers" is served without a separate index on the foreign key.
+- No trigram index for `ILIKE '%term%'` search yet: with hundreds of customers per organization a scan is fast. Add `pg_trgm` only if measurements show search is slow.
+
+Design notes:
+- The billing address lives in this table while there is exactly one per customer (a separate table would only add a join). It moves to `customer_addresses` when shipping addresses are added.
+- Deleting a customer is allowed only while they have no transactions; from Phase 5 the foreign keys from invoices will block it (surfaced as 409).
+
 ## 5. Planned tables by phase
 
 | Phase | Tables |
 |---|---|
-| 3 | `organizations`, `customers`, `vendors` |
+| 3 | `organizations` ✅, `customers` ✅, `vendors` |
 | 5 | `items`, `invoices`, `invoice_items`, invoice number sequences |
 | 6 | `payments`, `payment_allocations`, `expenses`, `expense_categories` |
 | 7 | `users`, roles / memberships |

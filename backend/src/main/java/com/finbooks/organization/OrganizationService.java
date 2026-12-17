@@ -44,6 +44,16 @@ public class OrganizationService {
         return OrganizationResponse.from(organization);
     }
 
+    /**
+     * For other modules that need to link a new record to the current organization
+     * (e.g. a new Customer). Returns a lazy reference: Hibernate only needs the id to
+     * fill organization_id, so no SELECT is run. Backend-internal: never returned by
+     * a controller.
+     */
+    public Organization getCurrentOrganizationReference() {
+        return organizationRepository.getReferenceById(currentOrganizationProvider.getCurrentOrganizationId());
+    }
+
     private Organization findCurrentOrganization() {
         Long organizationId = currentOrganizationProvider.getCurrentOrganizationId();
         return organizationRepository.findById(organizationId)

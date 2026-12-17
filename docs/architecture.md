@@ -31,11 +31,13 @@ backend/src/main/java/com/finbooks/
 ├── health/                    GET /api/health                    ✅ built
 ├── config/                    framework configuration            planned
 ├── common/
-│   └── exception/             GlobalExceptionHandler + shared exceptions   ✅ built
+│   ├── exception/             GlobalExceptionHandler + shared exceptions   ✅ built
+│   └── response/              PageResponse (JSON shape of every paged list) ✅ built
 ├── security/                  JWT, Spring Security               Phase 7
 ├── organization/              tenants: GET/PUT /api/organization  ✅ built
 ├── user/
-├── customer/  vendor/  item/
+├── customer/                  CRUD, search, filters, paging         ✅ built
+├── vendor/  item/
 ├── invoice/   payment/  expense/
 ├── accounting/                chart of accounts, journals        Phase 9
 └── reports/
