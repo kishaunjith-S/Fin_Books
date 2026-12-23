@@ -14,6 +14,7 @@ import ExpenseFormPage from './pages/expenses/ExpenseFormPage'
 import ExpenseListPage from './pages/expenses/ExpenseListPage'
 import NotFoundPage from './pages/NotFoundPage'
 import TeamPage from './pages/team/TeamPage'
+import ReportsPage from './pages/reports/ReportsPage'
 import PaymentFormPage from './pages/payments/PaymentFormPage'
 import PaymentListPage from './pages/payments/PaymentListPage'
 import PaymentPage from './pages/payments/PaymentPage'
@@ -54,6 +55,7 @@ function App() {
           <Route path="expenses/new" element={<ExpenseFormPage />} />
           <Route path="expenses/categories" element={<ExpenseCategoriesPage />} />
           <Route path="expenses/:id" element={<ExpenseFormPage />} />
+          <Route path="reports" element={<ReportsPage />} />
           <Route path="team" element={<TeamPage />} />
           <Route path="*" element={<NotFoundPage />} />
         </Route>

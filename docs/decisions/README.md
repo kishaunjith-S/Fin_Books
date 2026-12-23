@@ -13,3 +13,4 @@ One short file per significant decision: the context, what we chose, and what it
 | [007](007-problem-details-error-format.md) | RFC 9457 Problem Details as the API error format | Accepted |
 | [008](008-jwt-access-and-refresh-tokens.md) | Short-lived JWT access tokens plus rotating refresh tokens | Accepted (roles: see 009) |
 | [009](009-roles-checked-on-every-request.md) | Roles checked against the database on every request; invitation links | Accepted |
+| [010](010-reports-accrual-sql-totals.md) | Reports count sales when invoiced, before GST, and add up in SQL | Accepted |

@@ -22,3 +22,12 @@ export function formatDate(isoDate) {
   const [year, month, day] = isoDate.split('-').map(Number)
   return display.format(new Date(year, month - 1, day))
 }
+
+const monthDisplay = new Intl.DateTimeFormat('en-IN', { month: 'short', year: 'numeric' })
+
+/** "2026-12-01" -> "Dec 2026"; anything else (such as "Total") is returned as it is. */
+export function formatMonth(isoDate) {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(isoDate)) return isoDate
+  const [year, month] = isoDate.split('-').map(Number)
+  return monthDisplay.format(new Date(year, month - 1, 1))
+}

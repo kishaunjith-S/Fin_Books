@@ -46,7 +46,7 @@ backend/src/main/java/com/finbooks/
 ├── expense/                   expenses and their categories (GST via tax/)  ✅ API + screens
 ├── tax/                       GstCalculator, shared by invoices and expenses ✅ built
 ├── accounting/                chart of accounts, journals        Phase 9
-└── reports/
+└── reports/                   /api/dashboard, /api/reports/*: SQL totals, read-only ✅ API + screens
 ```
 
 Every class must live under `com.finbooks`, or component scanning will not find it.
@@ -125,6 +125,7 @@ frontend/src/
 │   ├── client.js             shared Axios instance (baseURL /api); access token in memory, Bearer header, on 401 one shared refresh then retry
 │   ├── auth.js               signup, login, refresh, logout, invitations, my organizations, switch
 │   ├── team.js               members, roles, invitations
+│   ├── reports.js            dashboard and the five reports
 │   ├── errors.js             Problem Details → message for the user
 │   ├── customers.js          one file of API functions per backend module
 │   ├── vendors.js
@@ -142,7 +143,7 @@ frontend/src/
 │   └── InvoiceStatusBadge.jsx  Draft/Issued/Paid/Void, or Overdue (worked out, not stored)
 ├── constants/                fixed reference data (GST state codes, offered GST rates, payment modes)
 ├── hooks/                    usePagedList (URL filters + fetch + paging), useRecordForm (load/validate/save/delete), useInvoiceForm (lines, live preview, save/issue/delete), useDebouncedValue
-├── utils/                    validation.js (shared contact checks, API → form values), money.js (₹ formatting), dates.js (ISO dates, never shifted by time zone), saveFile.js (Blob → downloaded file)
+├── utils/                    validation.js (shared contact checks, API → form values), money.js (₹ formatting), dates.js (ISO dates, never shifted by time zone), saveFile.js (Blob → downloaded file), periods.js (financial year, period picker choices), csv.js (CSV text, formula-safe)
 └── pages/                    one component per screen; folders per module (customers/, ...)
 ```
 
@@ -158,6 +159,7 @@ Conventions:
 - `/invoices/:id` opens a draft in the editor and anything else in the read-only view: an issued invoice never changes. `print:` classes hide the app frame when printing.
 - The record-payment form adds and compares money in whole paise (integers), never as JavaScript decimals, and still sends text. The server decides: it re-checks every share against the locked invoice.
 - The payment module changes invoices only through `InvoiceService.receivePayment` / `reversePayment`, which must run inside the caller's transaction (`Propagation.MANDATORY`), so a payment and its invoices are saved or rolled back together.
+- Reports (`pages/reports/reportDefinitions.js`) describe each report once as a table of columns, rows and totals; `ReportTable` draws it and Export CSV writes the same rows, so screen and file match. Sales are counted when invoiced and before GST ([ADR 010](decisions/010-reports-accrual-sql-totals.md)).
 - The official copy of an invoice is the PDF from `GET /api/invoices/{id}/pdf`, drawn by the backend (`InvoicePdfRenderer`, OpenPDF) from the same `InvoiceResponse` the API returns, so no figure is calculated twice.
 
 ## 9. Local development
