@@ -3,6 +3,7 @@ import AppLayout from './components/layout/AppLayout'
 import DashboardPage from './pages/DashboardPage'
 import NotFoundPage from './pages/NotFoundPage'
 import ComingSoonPage from './pages/ComingSoonPage'
+import CustomerFormPage from './pages/customers/CustomerFormPage'
 import CustomerListPage from './pages/customers/CustomerListPage'
 
 // The route table: which page renders for which URL.
@@ -14,6 +15,8 @@ function App() {
       <Route element={<AppLayout />}>
         <Route index element={<DashboardPage />} />
         <Route path="customers" element={<CustomerListPage />} />
+        <Route path="customers/new" element={<CustomerFormPage />} />
+        <Route path="customers/:id" element={<CustomerFormPage />} />
         <Route path="vendors" element={<ComingSoonPage title="Vendors" />} />
         <Route path="items" element={<ComingSoonPage title="Items" />} />
         <Route path="invoices" element={<ComingSoonPage title="Invoices" />} />

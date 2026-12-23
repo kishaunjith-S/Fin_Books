@@ -1,7 +1,8 @@
 import { useEffect, useState } from 'react'
-import { useSearchParams } from 'react-router'
+import { Link, useLocation, useSearchParams } from 'react-router'
 import { listCustomers } from '../../api/customers'
 import { errorMessage } from '../../api/errors'
+import StatusBadge from '../../components/StatusBadge'
 import useDebouncedValue from '../../hooks/useDebouncedValue'
 
 const PAGE_SIZE = 20
@@ -13,6 +14,8 @@ const PAGE_SIZE = 20
  */
 export default function CustomerListPage() {
   const [searchParams, setSearchParams] = useSearchParams()
+  // A one-off message passed by the form after saving or deleting ("Saved ...").
+  const flashMessage = useLocation().state?.message
   const type = searchParams.get('type') ?? ''
   const active = searchParams.get('active') ?? ''
   const page = Number(searchParams.get('page') ?? 0)
@@ -74,7 +77,19 @@ export default function CustomerListPage() {
     <div>
       <div className="flex items-center justify-between">
         <h1 className="text-2xl font-semibold">Customers</h1>
+        <Link
+          to="/customers/new"
+          className="rounded-md bg-brand-600 px-4 py-2 text-sm font-medium text-white hover:bg-brand-700"
+        >
+          New customer
+        </Link>
       </div>
+
+      {flashMessage && (
+        <p role="status" className="mt-4 rounded-md bg-emerald-50 px-4 py-3 text-sm text-emerald-800">
+          {flashMessage}
+        </p>
+      )}
 
       {/* Filters */}
       <div className="mt-5 flex flex-wrap gap-3">
@@ -131,7 +146,9 @@ export default function CustomerListPage() {
             {customers.map((customer) => (
               <tr key={customer.id} className="border-b border-slate-100 last:border-0 hover:bg-slate-50">
                 <td className="px-4 py-3">
-                  <div className="font-medium text-slate-900">{customer.displayName}</div>
+                  <Link to={`/customers/${customer.id}`} className="font-medium text-brand-700 hover:underline">
+                    {customer.displayName}
+                  </Link>
                   {customer.companyName && (
                     <div className="text-xs text-slate-500">{customer.companyName}</div>
                   )}
@@ -187,10 +204,3 @@ export default function CustomerListPage() {
   )
 }
 
-function StatusBadge({ active }) {
-  return active ? (
-    <span className="rounded-full bg-emerald-50 px-2 py-0.5 text-xs font-medium text-emerald-700">Active</span>
-  ) : (
-    <span className="rounded-full bg-slate-100 px-2 py-0.5 text-xs font-medium text-slate-600">Inactive</span>
-  )
-}

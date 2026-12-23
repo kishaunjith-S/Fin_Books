@@ -113,7 +113,10 @@ frontend/src/
 │   ├── errors.js             Problem Details → message for the user
 │   └── customers.js          one file of API functions per backend module
 ├── components/
-│   └── layout/               AppLayout (frame + <Outlet/>), Sidebar
+│   ├── layout/               AppLayout (frame + <Outlet/>), Sidebar
+│   ├── form/                 FormField (label + input + error), shared input classes
+│   └── StatusBadge.jsx
+├── constants/                fixed reference data (GST state codes)
 ├── hooks/                    reusable hooks (useDebouncedValue)
 └── pages/                    one component per screen; folders per module (customers/, ...)
 ```
@@ -122,6 +125,8 @@ Conventions:
 - Pages never call Axios directly; they call functions in `api/`.
 - List filters and the current page live in the URL query string (`useSearchParams`), so a view survives a refresh and can be shared.
 - Styling is Tailwind utility classes only; shared colours are tokens in `@theme`.
+- Forms validate in the browser for quick feedback, then show the backend's `fieldErrors` (400) next to the matching inputs and other Problem Details (409, 404) above the form. The backend stays the real check.
+- Create and edit share one form page (`/customers/new`, `/customers/:id`).
 
 ## 9. Local development
 

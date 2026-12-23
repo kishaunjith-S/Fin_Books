@@ -9,8 +9,8 @@ Last updated: 2026-12-16
 | Phase | **3: Organizations, customers, vendors, complete** |
 | Done in Phase 3 | Organization profile; Customer and Vendor modules (CRUD, search, filters, pagination, activate/deactivate, delete) |
 | Current phase | **4: Frontend foundation, in progress** |
-| Done in Phase 4 | React Router, Tailwind CSS, app layout (sidebar + top bar), customer list screen (search, type/status filters, paging, filters in the URL) |
-| Exact next step | To be confirmed: customer create/edit form, then the vendor screens |
+| Done in Phase 4 | React Router, Tailwind CSS, app layout (sidebar + top bar), customer list screen (search, type/status filters, paging, filters in the URL), customer create/edit form (client + server validation, activate/deactivate, delete) |
+| Exact next step | To be confirmed: vendor list and form screens, reusing the customer patterns |
 
 ## Roadmap
 
@@ -19,7 +19,7 @@ Last updated: 2026-12-16
 | 1 | Foundation | ✅ Complete |
 | 2 | Spring Boot fundamentals (DI, layers, DTOs, exceptions, validation) | ✅ Complete (practised through the Organization and Customer modules) |
 | 3 | Organizations, customers, vendors | ✅ Complete |
-| 4 | Frontend foundation (routing, layout, Tailwind, customer/vendor screens) | ⏳ In progress: layout ✅, customer list ✅ |
+| 4 | Frontend foundation (routing, layout, Tailwind, customer/vendor screens) | ⏳ In progress: layout ✅, customer list ✅, customer form ✅, vendor screens next |
 | 5 | Invoicing (items, GST, numbering, PDF) | Not started |
 | 6 | Payments and expenses | Not started |
 | 7 | Authentication and security (JWT, roles, organization isolation) | Not started |
@@ -57,7 +57,8 @@ Last updated: 2026-12-16
 | Customer entity (`@ManyToOne` LAZY organization, enum, `@PrePersist`/`@PreUpdate`), repository, search specifications | 9 `@DataJpaTest` tests against PostgreSQL (isolation, search, filters, paging, constraints) | (customer commit) |
 | `CustomerService` + `CustomerController`: list/get/create/update/activate/deactivate/delete; `PageResponse`; `BadRequestException` (400) and database-constraint → 409 mapping | 9 Mockito service tests + 7 controller tests; live: 201 + Location, 409 duplicate, search, paging, 400 bad sort, 404, deactivate/activate, 204 delete | `4ec736a` |
 | `vendors` table (V4) and Vendor module (entity, repository, specifications, DTOs, service, controller) | 9 service + 6 controller + 8 repository tests; live: 201 + Location, 409 duplicate name (case-insensitive), search by contact person, 400 validation and bad sort, deactivate + filter, 204 delete then 404 | `ad7fb42` |
-| React Router + Tailwind, app layout, customer list screen | browser: list loads, search updates `?search=`, filters restored from the URL, empty state, 404 page, no console errors; lint + build pass | (Phase 4 layout commit) |
+| React Router + Tailwind, app layout, customer list screen | browser: list loads, search updates `?search=`, filters restored from the URL, empty state, 404 page, no console errors; lint + build pass | `2a4e6a0` |
+| Customer create/edit form: shared `FormField`, GST state list, client validation, backend `fieldErrors` shown per field, 409 shown above the form, GSTIN auto-fills the state, activate/deactivate, delete with confirm, "Saved" message on the list | browser: empty submit shows field errors, GSTIN fills state and clears its error, duplicate name shows 409 message, create/edit/deactivate/delete round trip, unknown id shows the 404 message; lint + build pass | (customer form commit) |
 
 ## Dependencies introduced
 

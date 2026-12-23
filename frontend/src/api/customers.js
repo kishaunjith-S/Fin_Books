@@ -14,3 +14,27 @@ export async function listCustomers({ search, type, active, page, size = 20 }) {
   const response = await apiClient.get('/customers', { params })
   return response.data
 }
+
+export async function getCustomer(id) {
+  const response = await apiClient.get(`/customers/${id}`)
+  return response.data
+}
+
+export async function createCustomer(customer) {
+  const response = await apiClient.post('/customers', customer)
+  return response.data
+}
+
+export async function updateCustomer(id, customer) {
+  const response = await apiClient.put(`/customers/${id}`, customer)
+  return response.data
+}
+
+export async function setCustomerActive(id, active) {
+  const response = await apiClient.post(`/customers/${id}/${active ? 'activate' : 'deactivate'}`)
+  return response.data
+}
+
+export async function deleteCustomer(id) {
+  await apiClient.delete(`/customers/${id}`)
+}
