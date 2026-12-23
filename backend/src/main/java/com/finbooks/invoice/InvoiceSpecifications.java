@@ -18,6 +18,11 @@ final class InvoiceSpecifications {
         return (root, query, cb) -> cb.equal(root.get("status"), status);
     }
 
+    /** Money still owed: issued and not fully paid. */
+    static Specification<Invoice> isUnpaid() {
+        return (root, query, cb) -> root.get("status").in(InvoiceStatus.ISSUED, InvoiceStatus.PARTIALLY_PAID);
+    }
+
     static Specification<Invoice> forCustomer(Long customerId) {
         return (root, query, cb) -> cb.equal(root.get("customer").get("id"), customerId);
     }

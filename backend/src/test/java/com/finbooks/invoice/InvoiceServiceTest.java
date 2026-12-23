@@ -3,6 +3,7 @@ package com.finbooks.invoice;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
@@ -12,6 +13,7 @@ import java.math.BigDecimal;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 
 import org.junit.jupiter.api.BeforeEach;
@@ -21,6 +23,7 @@ import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Sort;
+import org.springframework.test.util.ReflectionTestUtils;
 
 import com.finbooks.common.exception.BadRequestException;
 import com.finbooks.common.exception.ConflictException;
@@ -430,11 +433,102 @@ class InvoiceServiceTest {
                 .hasMessageContaining("VOID");
     }
 
+    // --- payments (V10) ---
+
+    /** INV-000001 for Acme (customer 75): 100 pens, total 1475.00, saved as invoice 9. */
+    private Invoice issuedFor1475() {
+        ReflectionTestUtils.setField(acme, "id", 75L); // ids are set by the database; none here
+        Invoice invoice = draftFor(acme);
+        invoice.setPlaceOfSupply("29");
+        invoice.replaceLines(List.of(new InvoiceLine(pen, "Ball Pen", null, "9608", "pcs",
+                new BigDecimal("100"), new BigDecimal("12.50"), new BigDecimal("18.00"))));
+        invoice.issue("INV-000001", Instant.parse("2026-12-23T10:00:00Z"));
+        ReflectionTestUtils.setField(invoice, "id", 9L);
+        return invoice;
+    }
+
+    private void locks(Invoice... invoices) {
+        when(invoiceRepository.findAllForUpdate(any(), eq(ORG_ID)))
+                .thenReturn(List.of(invoices));
+    }
+
+    @Test
+    void paymentsMoveAnInvoiceThroughPartiallyPaidToPaidAndBack() {
+        Invoice invoice = issuedFor1475();
+        locks(invoice);
+
+        invoiceService.receivePayment(75L, Map.of(9L, new BigDecimal("1000.00")));
+        assertThat(invoice.getStatus()).isEqualTo(InvoiceStatus.PARTIALLY_PAID);
+        assertThat(invoice.getBalanceDue()).isEqualByComparingTo("475.00");
+
+        invoiceService.receivePayment(75L, Map.of(9L, new BigDecimal("475.00")));
+        assertThat(invoice.getStatus()).isEqualTo(InvoiceStatus.PAID);
+        assertThat(invoice.getBalanceDue()).isEqualByComparingTo("0");
+
+        invoiceService.reversePayment(Map.of(9L, new BigDecimal("475.00")));
+        assertThat(invoice.getStatus()).isEqualTo(InvoiceStatus.PARTIALLY_PAID);
+        invoiceService.reversePayment(Map.of(9L, new BigDecimal("1000.00")));
+        assertThat(invoice.getStatus()).isEqualTo(InvoiceStatus.ISSUED);
+        assertThat(invoice.getAmountPaid()).isEqualByComparingTo("0");
+    }
+
+    @Test
+    void paymentCannotBeMoreThanTheBalanceDue() {
+        Invoice invoice = issuedFor1475();
+        locks(invoice);
+
+        assertThatThrownBy(() -> invoiceService.receivePayment(75L, Map.of(9L, new BigDecimal("1475.01"))))
+                .isInstanceOf(ConflictException.class)
+                .hasMessage("Invoice INV-000001 has only 1475.00 due, less than the 1475.01 applied to it");
+        assertThat(invoice.getAmountPaid()).isEqualByComparingTo("0");
+    }
+
+    @Test
+    void paymentOnlyPaysThePayingCustomersInvoices() {
+        locks(issuedFor1475());
+
+        assertThatThrownBy(() -> invoiceService.receivePayment(76L, Map.of(9L, new BigDecimal("10.00"))))
+                .isInstanceOf(BadRequestException.class)
+                .hasMessage("Invoice INV-000001 belongs to another customer");
+    }
+
+    @Test
+    void draftOrVoidInvoiceCannotReceivePayments() {
+        Invoice voided = issuedFor1475();
+        voided.markVoid(Instant.now());
+        locks(voided);
+
+        assertThatThrownBy(() -> invoiceService.receivePayment(75L, Map.of(9L, new BigDecimal("10.00"))))
+                .isInstanceOf(ConflictException.class)
+                .hasMessageContaining("is VOID; only issued invoices with a balance due can receive payments");
+    }
+
+    @Test
+    void unknownOrOtherOrganizationsInvoiceIsNotFound() {
+        locks(); // the query found nothing for this organization
+
+        assertThatThrownBy(() -> invoiceService.receivePayment(75L, Map.of(404L, new BigDecimal("10.00"))))
+                .isInstanceOf(BadRequestException.class)
+                .hasMessage("Invoice 404 was not found");
+    }
+
+    @Test
+    void invoiceWithPaymentsCannotBeVoided() {
+        Invoice invoice = issuedFor1475();
+        locks(invoice);
+        invoiceService.receivePayment(75L, Map.of(9L, new BigDecimal("100.00")));
+        when(invoiceRepository.findForUpdate(9L, ORG_ID)).thenReturn(Optional.of(invoice));
+
+        assertThatThrownBy(() -> invoiceService.voidInvoice(9L))
+                .isInstanceOf(ConflictException.class)
+                .hasMessage("Invoice INV-000001 has received payments; delete them before voiding it");
+    }
+
     @Test
     void listRejectsSortingByUnknownField() {
         PageRequest pageable = PageRequest.of(0, 20, Sort.by("customer"));
 
-        assertThatThrownBy(() -> invoiceService.listInvoices(null, null, null, pageable))
+        assertThatThrownBy(() -> invoiceService.listInvoices(null, null, null, false, pageable))
                 .isInstanceOf(BadRequestException.class)
                 .hasMessageContaining("customer");
     }

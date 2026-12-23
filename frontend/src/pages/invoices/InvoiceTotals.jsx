@@ -25,6 +25,19 @@ export default function InvoiceTotals({ invoice, stale = false }) {
         <dt>Total</dt>
         <dd className="tabular-nums">{formatRupees(invoice.total)}</dd>
       </div>
+      {/* Once money has come in, show what is still owed. */}
+      {Number(invoice.amountPaid) > 0 && (
+        <>
+          <div className="flex justify-between">
+            <dt className="text-slate-600">Amount paid</dt>
+            <dd className="tabular-nums">{formatRupees(invoice.amountPaid)}</dd>
+          </div>
+          <div className="flex justify-between font-semibold">
+            <dt>Balance due</dt>
+            <dd className="tabular-nums">{formatRupees(invoice.balanceDue)}</dd>
+          </div>
+        </>
+      )}
     </dl>
   )
 }

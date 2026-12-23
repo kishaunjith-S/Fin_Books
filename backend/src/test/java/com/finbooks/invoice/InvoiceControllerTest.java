@@ -44,7 +44,7 @@ class InvoiceControllerTest {
             12L, null, InvoiceStatus.DRAFT, DEC_23, DEC_23.plusDays(30), 75L, "Acme Private Limited",
             null, null, null, "Bengaluru", null, "Demo Company", "29AAAAA0000A1Z5", "29", "29",
             new BigDecimal("1250.00"), new BigDecimal("112.50"), new BigDecimal("112.50"), new BigDecimal("0.00"),
-            new BigDecimal("1475.00"), null,
+            new BigDecimal("1475.00"), new BigDecimal("0.00"), new BigDecimal("1475.00"), null,
             List.of(new InvoiceLineResponse(1L, 1, 5L, "Ball Pen", null, "9608", "pcs", new BigDecimal("100.000"),
                     new BigDecimal("12.50"), new BigDecimal("18.00"), new BigDecimal("1250.00"),
                     new BigDecimal("112.50"), new BigDecimal("112.50"), new BigDecimal("0.00"))),
@@ -162,14 +162,14 @@ class InvoiceControllerTest {
 
     @Test
     void listIsNewestFirstByDefault() {
-        when(invoiceService.listInvoices(isNull(), eq(InvoiceStatus.DRAFT), eq(75L), any()))
+        when(invoiceService.listInvoices(isNull(), eq(InvoiceStatus.DRAFT), eq(75L), eq(false), any()))
                 .thenReturn(new PageResponse<>(List.of(), 0, 20, 0, 0));
 
         MvcTestResult result = mvc.get().uri("/api/invoices?status=DRAFT&customerId=75").exchange();
 
         assertThat(result).hasStatus(HttpStatus.OK);
         ArgumentCaptor<Pageable> pageable = ArgumentCaptor.forClass(Pageable.class);
-        verify(invoiceService).listInvoices(isNull(), eq(InvoiceStatus.DRAFT), eq(75L), pageable.capture());
+        verify(invoiceService).listInvoices(isNull(), eq(InvoiceStatus.DRAFT), eq(75L), eq(false), pageable.capture());
         assertThat(pageable.getValue().getSort().getOrderFor("invoiceDate").getDirection())
                 .isEqualTo(Sort.Direction.DESC);
     }
@@ -194,7 +194,7 @@ class InvoiceControllerTest {
         InvoiceResponse issued = new InvoiceResponse(draft.id(), "INV-000001", InvoiceStatus.ISSUED,
                 draft.invoiceDate(), draft.dueDate(), draft.customerId(), draft.customerName(), null, null, null,
                 null, null, draft.organizationName(), draft.organizationGstin(), draft.organizationStateCode(), draft.placeOfSupply(), draft.subtotal(), draft.cgstAmount(), draft.sgstAmount(),
-                draft.igstAmount(), draft.total(), null, draft.lines(),
+                draft.igstAmount(), draft.total(), draft.amountPaid(), draft.balanceDue(), null, draft.lines(),
                 Instant.parse("2026-12-23T10:00:00Z"), null, draft.createdAt(), draft.updatedAt());
         when(invoiceService.issueInvoice(12L)).thenReturn(issued);
 

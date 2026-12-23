@@ -12,7 +12,9 @@ Last updated: 2026-12-23
 | Done in Phase 4 | React Router, Tailwind CSS, app layout (sidebar + top bar), customer list screen (search, type/status filters, paging, filters in the URL), customer create/edit form (client + server validation, activate/deactivate, delete), vendor list and form screens on shared hooks, frontend tests (Vitest + React Testing Library) |
 | Phase 5 | **Invoicing, complete** |
 | Done in Phase 5 | Items (table, API, screens); invoice tables (V6) and draft invoices API with server-side GST; invoice numbering (V7): issue and void; GST rules (V8); invoice screens (list, draft editor with live totals, issued view with void and print); invoice PDF download (V9 seller name) |
-| Exact next step | To be confirmed: start Phase 6 (payments against invoices, then expenses) |
+| Phase 6 | **Payments and expenses, in progress** |
+| Done in Phase 6 | Payments received (V10): one payment split across a customer's invoices, invoice status and balance kept in step, delete to undo |
+| Exact next step | To be confirmed: design expenses |
 
 ## Roadmap
 
@@ -23,7 +25,7 @@ Last updated: 2026-12-23
 | 3 | Organizations, customers, vendors | ✅ Complete |
 | 4 | Frontend foundation (routing, layout, Tailwind, customer/vendor screens) | ✅ Complete |
 | 5 | Invoicing (items, GST, numbering, PDF) | ✅ Complete |
-| 6 | Payments and expenses | Not started |
+| 6 | Payments and expenses | In progress (payments done) |
 | 7 | Authentication and security (JWT, roles, organization isolation) | Not started |
 | 8 | Dashboard and reports | Not started |
 | 9 | Advanced accounting (double entry, ledger, trial balance) | Not started |
@@ -78,6 +80,12 @@ Last updated: 2026-12-23
 | Invoice screens: `POST /api/invoices/preview` (works out a draft like saving, saves nothing); invoice list (Draft #id until issued, Overdue badge worked out in the browser); draft editor (`useInvoiceForm`: item and customer pickers fill the line, place of supply and due date; live totals from the preview, debounced and cancelled when out of date; line errors by position); issued view laid out as a tax invoice (CGST/SGST or IGST columns, Void with confirmation, Print without the app frame) | 1 service + 2 controller tests (removing the "never saves" rule was checked to fail); 7 form-logic + 6 page + 1 list frontend tests (sending previews while the form is invalid was checked to fail); browser: new invoice with an item and a one-off line, Karnataka → CGST + SGST, Maharashtra → IGST ₹45,045.00 on ₹2,50,250.00, saved as draft, reopened, issued as INV-000003, voided | `1f99664` |
 | Invoice PDF: OpenPDF 3.0.8 + embedded Noto Sans (for ₹); `GET /api/invoices/{id}/pdf` (attachment named after the number; drafts → 409); `AmountInWords` (Indian lakh/crore), `IndianRupees` (2,95,295.00 grouping), VOID stamp dated in India's time zone, only the tax columns in use; V9 copies the seller name onto invoices (refreshed on issue); Download PDF button (`saveFile`; error bodies read back from the Blob) | `AmountInWordsTest` 16 written first (all failed on a stub), `IndianRupeesTest` 9, `InvoicePdfRendererTest` 6 (reads the PDF text back; the ₹ tests were checked to fail without the embedded font), 3 service + 2 controller tests, 1 frontend test; live: INV-000001 and INV-000003 downloaded (200, application/pdf, ~35 KB) and inspected as images, V9 filled the names on existing invoices, browser download saved as INV-000001.pdf, a 404 shows its message | (this commit) |
 
+## Phase 6: completed tasks
+
+| Task | Verified by | Commit |
+|---|---|---|
+| Payments received (V10): `payments` + `payment_allocations` tables, `invoices.amount_paid` with checks tying it to the status; `payment` module (`/api/payments`: list, get, record, delete, `for-invoice/{id}`; no editing); `InvoiceService.receivePayment` / `reversePayment` (`MANDATORY` transaction, invoices locked in id order, same customer only, no overpaying, ISSUED ⇄ PARTIALLY_PAID ⇄ PAID); an invoice with payments cannot be voided; invoice list `unpaid` filter; balance due in the invoice API and PDF. Screens: payments list, record form (customer → unpaid invoices oldest first, "Apply oldest first", amount left to apply, worked out in paise), payment view with Delete; invoice view gains Record payment, Payments received and the balance; invoice list gains Balance due | 6 invoice service + 7 payment service + 6 controller + 8 repository tests; `PaymentConcurrencyTest` (8 payments of 300 at once on an invoice of 1000 → 3 recorded, 5 refused, amount paid = sum of shares; payments listing the same two invoices in opposite orders do not deadlock), checked to fail without the lock (8 recorded); 1 renderer test; 5 form-logic + 4 form + 1 view + 1 invoice page frontend tests (oldest-first without the balance cap was checked to fail 3 of them); browser: ₹1,20,000 split across INV-000004 and INV-000001, statuses Paid / Partially paid with ₹10,095 due, PDF shows the balance, overpay / duplicate share / void a paid invoice refused (409 / 400 / 409), deleting put both back to Issued | (this commit) |
+
 ## Dependencies introduced
 
 | Where | Dependency | Why |
@@ -108,6 +116,9 @@ Last updated: 2026-12-23
 | The organization has no address, logo or bank details, so invoices show only its name, GSTIN and state | Add them to the organization profile, then copy them onto invoices like the name |
 | The Print button's paper layout was not checked (the PDF is the official copy) | Check, or remove Print in favour of the PDF |
 | PDFs are built on each request and not stored | Store them if invoices are emailed or archived (Phase 10) |
+| Payments cannot be edited, only deleted and recorded again | Accepted: keeps every change to an invoice's balance a whole record; revisit with an audit trail |
+| No advance payments or customer credit: every rupee must be applied to an invoice | Add unapplied amounts / credit notes later |
+| The record-payment form lists only the first 100 customers and unpaid invoices | Searchable picker, as for invoices |
 | Mockito "self-attaching" warning when running tests | Configure Mockito as a Java agent when Mockito tests are added |
 | Customer pages have no tests of their own | They use the same hooks and components as the vendor pages, which are tested; add customer-specific tests if their behaviour diverges |
 | No CORS configuration (dev proxy only) | Needed only if frontend and backend are deployed on different domains |
@@ -126,9 +137,10 @@ Last updated: 2026-12-23
 | Backend | `CustomerRepositoryTest` (`@DataJpaTest`, real PostgreSQL, rolled back) | ✅ 9/9 passing |
 | Backend | `VendorServiceTest`, `VendorControllerTest`, `VendorRepositoryTest` | ✅ 9 + 7 + 8 passing |
 | Backend | `ItemServiceTest`, `ItemControllerTest`, `ItemRepositoryTest` | ✅ 12 + 6 + 12 passing |
-| Backend | `GstCalculatorTest`, `InvoiceServiceTest`, `InvoiceControllerTest`, `InvoiceRepositoryTest` | ✅ 7 + 24 + 12 + 12 passing |
+| Backend | `GstCalculatorTest`, `InvoiceServiceTest`, `InvoiceControllerTest`, `InvoiceRepositoryTest` | ✅ 7 + 30 + 12 + 12 passing |
 | Backend | `GstinMatchesStateValidatorTest` (plain Bean Validation, no Spring) | ✅ 4/4 passing |
 | Backend | `InvoiceIssueConcurrencyTest` (`@SpringBootTest`, real commits, own organization, cleans up) | ✅ 2/2 passing |
-| Backend | `AmountInWordsTest`, `IndianRupeesTest`, `InvoicePdfRendererTest` (plain unit tests; the renderer test reads real PDFs back) | ✅ 16 + 9 + 6 passing |
-| **Backend total** | | **✅ 187/187** |
-| Frontend | validation, Pagination, vendor list/form, item form logic, item list/form, invoice form logic, invoice list, invoice editor and view, PDF download (`npm test`) | ✅ 55/55 passing |
+| Backend | `AmountInWordsTest`, `IndianRupeesTest`, `InvoicePdfRendererTest` (plain unit tests; the renderer test reads real PDFs back) | ✅ 16 + 9 + 7 passing |
+| Backend | `PaymentServiceTest`, `PaymentControllerTest`, `PaymentRepositoryTest`, `PaymentConcurrencyTest` | ✅ 7 + 6 + 8 + 2 passing |
+| **Backend total** | | **✅ 217/217** |
+| Frontend | validation, Pagination, vendor list/form, item form logic, item list/form, invoice form logic, invoice list, invoice editor and view, PDF download, payment form logic, record payment, payment view (`npm test`) | ✅ 66/66 passing |

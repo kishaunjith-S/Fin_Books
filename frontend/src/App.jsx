@@ -6,6 +6,9 @@ import InvoicePage from './pages/invoices/InvoicePage'
 import ItemFormPage from './pages/items/ItemFormPage'
 import ItemListPage from './pages/items/ItemListPage'
 import NotFoundPage from './pages/NotFoundPage'
+import PaymentFormPage from './pages/payments/PaymentFormPage'
+import PaymentListPage from './pages/payments/PaymentListPage'
+import PaymentPage from './pages/payments/PaymentPage'
 import ComingSoonPage from './pages/ComingSoonPage'
 import CustomerFormPage from './pages/customers/CustomerFormPage'
 import CustomerListPage from './pages/customers/CustomerListPage'
@@ -32,6 +35,9 @@ function App() {
         <Route path="invoices" element={<InvoiceListPage />} />
         <Route path="invoices/new" element={<InvoicePage />} />
         <Route path="invoices/:id" element={<InvoicePage />} />
+        <Route path="payments" element={<PaymentListPage />} />
+        <Route path="payments/new" element={<PaymentFormPage />} />
+        <Route path="payments/:id" element={<PaymentPage />} />
         <Route path="expenses" element={<ComingSoonPage title="Expenses" />} />
         <Route path="*" element={<NotFoundPage />} />
       </Route>

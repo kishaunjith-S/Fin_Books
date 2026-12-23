@@ -112,6 +112,11 @@ public class Invoice {
     @Column(name = "total", nullable = false, precision = 15, scale = 2)
     private BigDecimal total = ZERO;
 
+    // How much of the total has been paid (V10). Changed only by receivePayment and
+    // reversePayment, which also set the status to match.
+    @Column(name = "amount_paid", nullable = false, precision = 15, scale = 2)
+    private BigDecimal amountPaid = ZERO;
+
     @Column(name = "notes", length = 1000)
     private String notes;
 
@@ -242,6 +247,49 @@ public class Invoice {
         return status == InvoiceStatus.DRAFT;
     }
 
+    // --- Payments (V10) ---
+
+    /** Issued and not fully paid: the only invoices that can receive money. */
+    public boolean canReceivePayment() {
+        return status == InvoiceStatus.ISSUED || status == InvoiceStatus.PARTIALLY_PAID;
+    }
+
+    public BigDecimal getBalanceDue() {
+        return total.subtract(amountPaid);
+    }
+
+    /** Adds money from a payment; the status becomes PARTIALLY_PAID or PAID. */
+    public void receivePayment(BigDecimal amount) {
+        if (!canReceivePayment()) {
+            throw new IllegalStateException("Invoice " + invoiceNumber + " is " + status + " and cannot receive money");
+        }
+        if (amount.signum() <= 0 || amount.compareTo(getBalanceDue()) > 0) {
+            throw new IllegalArgumentException("Payment of " + amount + " does not fit the balance due of " + getBalanceDue());
+        }
+        amountPaid = amountPaid.add(amount);
+        statusFromAmountPaid();
+    }
+
+    /** Takes back money when a payment is deleted; the status goes back to match. */
+    public void reversePayment(BigDecimal amount) {
+        if (amount.signum() <= 0 || amount.compareTo(amountPaid) > 0) {
+            throw new IllegalArgumentException("Cannot take back " + amount + "; only " + amountPaid + " was paid");
+        }
+        amountPaid = amountPaid.subtract(amount);
+        statusFromAmountPaid();
+    }
+
+    /** The same rule as the database check ck_invoices_status_matches_amount_paid. */
+    private void statusFromAmountPaid() {
+        if (amountPaid.signum() == 0) {
+            status = InvoiceStatus.ISSUED;
+        } else if (amountPaid.compareTo(total) == 0) {
+            status = InvoiceStatus.PAID;
+        } else {
+            status = InvoiceStatus.PARTIALLY_PAID;
+        }
+    }
+
     private static BigDecimal sum(List<InvoiceLine> lines,
             Function<InvoiceLine, BigDecimal> amount) {
         return lines.stream().map(amount).reduce(ZERO, BigDecimal::add);
@@ -335,6 +383,10 @@ public class Invoice {
 
     public BigDecimal getTotal() {
         return total;
+    }
+
+    public BigDecimal getAmountPaid() {
+        return amountPaid;
     }
 
     public String getNotes() {

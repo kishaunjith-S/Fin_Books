@@ -132,8 +132,8 @@ public class CustomerService {
     }
 
     /**
-     * For the invoice module: the customer entity, so an invoice can link to it and copy
-     * its details. Backend-internal: never returned by a controller. Same 404 rule as above.
+     * For the invoice and payment modules: the customer entity, so an invoice or payment can
+     * link to it. Backend-internal: never returned by a controller. Same 404 rule as above.
      */
     @Transactional(readOnly = true)
     public Customer getCustomerForInvoice(Long id) {

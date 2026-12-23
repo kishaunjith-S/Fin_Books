@@ -1,0 +1,164 @@
+package com.finbooks.payment;
+
+import java.math.BigDecimal;
+import java.math.RoundingMode;
+import java.time.LocalDate;
+import java.util.ArrayList;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
+import org.springframework.data.domain.Sort;
+import org.springframework.data.jpa.domain.Specification;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+import com.finbooks.common.exception.BadRequestException;
+import com.finbooks.common.exception.ResourceNotFoundException;
+import com.finbooks.common.response.PageResponse;
+import com.finbooks.customer.Customer;
+import com.finbooks.customer.CustomerService;
+import com.finbooks.invoice.Invoice;
+import com.finbooks.invoice.InvoiceService;
+import com.finbooks.organization.CurrentOrganizationProvider;
+import com.finbooks.organization.OrganizationService;
+
+/**
+ * Business rules for customer payments. Invoices are changed only through InvoiceService
+ * (receivePayment / reversePayment), which owns the rules for invoice balances and statuses.
+ */
+@Service
+public class PaymentService {
+
+    private static final Set<String> SORTABLE_FIELDS = Set.of("id", "paymentDate", "amount", "createdAt");
+
+    private final PaymentRepository paymentRepository;
+    private final InvoiceService invoiceService;
+    private final CustomerService customerService;
+    private final OrganizationService organizationService;
+    private final CurrentOrganizationProvider currentOrganizationProvider;
+
+    public PaymentService(
+            PaymentRepository paymentRepository,
+            InvoiceService invoiceService,
+            CustomerService customerService,
+            OrganizationService organizationService,
+            CurrentOrganizationProvider currentOrganizationProvider) {
+        this.paymentRepository = paymentRepository;
+        this.invoiceService = invoiceService;
+        this.customerService = customerService;
+        this.organizationService = organizationService;
+        this.currentOrganizationProvider = currentOrganizationProvider;
+    }
+
+    @Transactional(readOnly = true)
+    public PageResponse<PaymentSummaryResponse> listPayments(
+            String search, Long customerId, PaymentMode mode, Pageable pageable) {
+        checkSortFields(pageable.getSort());
+
+        List<Specification<Payment>> conditions = new ArrayList<>();
+        conditions.add(PaymentSpecifications.belongsTo(currentOrganizationId()));
+        if (search != null && !search.isBlank()) {
+            conditions.add(PaymentSpecifications.matchesSearch(search));
+        }
+        if (customerId != null) {
+            conditions.add(PaymentSpecifications.forCustomer(customerId));
+        }
+        if (mode != null) {
+            conditions.add(PaymentSpecifications.hasMode(mode));
+        }
+
+        Page<Payment> page = paymentRepository.findAll(Specification.allOf(conditions), pageable);
+        return PageResponse.from(page, PaymentSummaryResponse::from);
+    }
+
+    @Transactional(readOnly = true)
+    public PaymentResponse getPayment(Long id) {
+        return PaymentResponse.from(findPayment(id));
+    }
+
+    /** The payments one invoice received (for the invoice page). Another organization's invoice -> empty. */
+    @Transactional(readOnly = true)
+    public List<InvoicePaymentResponse> listPaymentsForInvoice(Long invoiceId) {
+        return paymentRepository.findAllocationsForInvoice(invoiceId, currentOrganizationId()).stream()
+                .map(InvoicePaymentResponse::from)
+                .toList();
+    }
+
+    /**
+     * Records a payment and adds its shares to the invoices, in one transaction: if any
+     * invoice cannot take its share, nothing at all is saved.
+     */
+    @Transactional
+    public PaymentResponse recordPayment(PaymentRequest request) {
+        Customer customer = customerService.getCustomerForInvoice(request.customerId());
+        if (request.paymentDate().isAfter(LocalDate.now())) {
+            throw new BadRequestException("The payment date cannot be in the future");
+        }
+
+        // Two decimals, as stored (500 -> 500.00). @Digits allows no more, so nothing is rounded.
+        BigDecimal amount = request.amount().setScale(2, RoundingMode.UNNECESSARY);
+        Map<Long, BigDecimal> shares = new LinkedHashMap<>();
+        BigDecimal allocated = BigDecimal.ZERO;
+        for (PaymentAllocationRequest allocation : request.allocations()) {
+            BigDecimal share = allocation.amount().setScale(2, RoundingMode.UNNECESSARY);
+            if (shares.put(allocation.invoiceId(), share) != null) {
+                throw new BadRequestException("Invoice " + allocation.invoiceId() + " appears twice; give it one share");
+            }
+            allocated = allocated.add(share);
+        }
+        // compareTo, not equals: for BigDecimal, equals also compares the scale (500.0 != 500.00).
+        if (allocated.compareTo(amount) != 0) {
+            throw new BadRequestException("The shares add up to " + allocated
+                    + " but the payment is " + amount + "; they must be equal");
+        }
+
+        Map<Long, Invoice> invoices = invoiceService.receivePayment(customer.getId(), shares);
+
+        Payment payment = new Payment(organizationService.getCurrentOrganizationReference(), customer,
+                request.paymentDate(), amount, request.mode(),
+                blankToNull(request.reference()), blankToNull(request.notes()));
+        shares.forEach((invoiceId, share) -> payment.allocate(invoices.get(invoiceId), share));
+        return PaymentResponse.from(paymentRepository.save(payment));
+    }
+
+    /** Deletes a payment and takes its money back off its invoices (their statuses go back too). */
+    @Transactional
+    public void deletePayment(Long id) {
+        Payment payment = paymentRepository.findForUpdate(id, currentOrganizationId())
+                .orElseThrow(() -> new ResourceNotFoundException("Payment", id));
+
+        Map<Long, BigDecimal> shares = new LinkedHashMap<>();
+        payment.getAllocations().forEach(a -> shares.put(a.getInvoice().getId(), a.getAmount()));
+        invoiceService.reversePayment(shares);
+
+        paymentRepository.delete(payment);
+    }
+
+    // --- helpers ---
+
+    private Payment findPayment(Long id) {
+        return paymentRepository.findByIdAndOrganizationId(id, currentOrganizationId())
+                .orElseThrow(() -> new ResourceNotFoundException("Payment", id));
+    }
+
+    private Long currentOrganizationId() {
+        return currentOrganizationProvider.getCurrentOrganizationId();
+    }
+
+    private static void checkSortFields(Sort sort) {
+        for (Sort.Order order : sort) {
+            if (!SORTABLE_FIELDS.contains(order.getProperty())) {
+                throw new BadRequestException(
+                        "Cannot sort by '" + order.getProperty() + "'. Allowed: " + SORTABLE_FIELDS);
+            }
+        }
+    }
+
+    private static String blankToNull(String value) {
+        return (value == null || value.isBlank()) ? null : value.trim();
+    }
+}

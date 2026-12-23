@@ -1,10 +1,12 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { Link, useLocation } from 'react-router'
 import { errorMessage } from '../../api/errors'
 import { downloadInvoicePdf, voidInvoice } from '../../api/invoices'
+import { listPaymentsForInvoice } from '../../api/payments'
 import Alert from '../../components/Alert'
 import InvoiceStatusBadge from '../../components/InvoiceStatusBadge'
 import { GST_STATES } from '../../constants/gstStates'
+import { PAYMENT_MODE_LABELS } from '../../constants/paymentModes'
 import { formatDate } from '../../utils/dates'
 import { formatRupees } from '../../utils/money'
 import { saveFile } from '../../utils/saveFile'
@@ -17,13 +19,32 @@ const stateName = (code) => {
 
 /**
  * An issued (or void) invoice, laid out as the document the customer receives.
- * Read-only: the only action is Void. print: classes make it print cleanly on its own.
+ * Read-only: its actions are Record payment, Download PDF, Print and Void.
+ * print: classes make it print cleanly on its own.
  */
 export default function InvoiceView({ invoice, onChange }) {
   const flashMessage = useLocation().state?.message
   const [message, setMessage] = useState(flashMessage)
   const [error, setError] = useState(null)
   const [busy, setBusy] = useState(false)
+  const [payments, setPayments] = useState([])
+
+  // The payments this invoice received. Reloaded when the invoice changes (e.g. voided).
+  useEffect(() => {
+    let ignore = false
+    listPaymentsForInvoice(invoice.id)
+      .then((loaded) => {
+        if (!ignore) setPayments(loaded)
+      })
+      .catch((err) => {
+        if (!ignore) setError(errorMessage(err))
+      })
+    return () => {
+      ignore = true
+    }
+  }, [invoice])
+
+  const canReceivePayment = invoice.status === 'ISSUED' || invoice.status === 'PARTIALLY_PAID'
 
   // The backend sends either CGST + SGST or IGST, never both: show only the columns in use.
   const intraState = invoice.lines.some((line) => Number(line.cgstAmount) > 0)
@@ -67,6 +88,14 @@ export default function InvoiceView({ invoice, onChange }) {
           <h1 className="text-2xl font-semibold">{invoice.invoiceNumber}</h1>
           <InvoiceStatusBadge invoice={invoice} />
           <div className="ml-auto flex gap-2">
+            {canReceivePayment && (
+              <Link
+                to={`/payments/new?invoiceId=${invoice.id}`}
+                className="rounded-md bg-emerald-600 px-3 py-2 text-sm font-medium text-white hover:bg-emerald-700"
+              >
+                Record payment
+              </Link>
+            )}
             <button
               type="button"
               onClick={handleDownload}
@@ -195,6 +224,38 @@ export default function InvoiceView({ invoice, onChange }) {
           <InvoiceTotals invoice={invoice} />
         </div>
       </article>
+
+      {payments.length > 0 && (
+        <section className="mt-5 rounded-lg border border-slate-200 bg-white p-5 print:hidden">
+          <h2 className="mb-3 font-medium">Payments received</h2>
+          <table className="min-w-full text-left text-sm">
+            <thead className="border-b border-slate-200 text-xs uppercase tracking-wide text-slate-500">
+              <tr>
+                <th className="py-2 pr-3 font-medium">Payment</th>
+                <th className="py-2 pr-3 font-medium">Date</th>
+                <th className="py-2 pr-3 font-medium">Mode</th>
+                <th className="py-2 pr-3 font-medium">Reference</th>
+                <th className="py-2 text-right font-medium">Applied here</th>
+              </tr>
+            </thead>
+            <tbody>
+              {payments.map((payment) => (
+                <tr key={payment.paymentId} className="border-b border-slate-100 last:border-0">
+                  <td className="py-2 pr-3">
+                    <Link to={`/payments/${payment.paymentId}`} className="font-medium text-brand-700 hover:underline">
+                      Payment #{payment.paymentId}
+                    </Link>
+                  </td>
+                  <td className="py-2 pr-3">{formatDate(payment.paymentDate)}</td>
+                  <td className="py-2 pr-3">{PAYMENT_MODE_LABELS[payment.mode]}</td>
+                  <td className="py-2 pr-3 font-mono text-xs">{payment.reference ?? '—'}</td>
+                  <td className="py-2 text-right tabular-nums">{formatRupees(payment.amountApplied)}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </section>
+      )}
     </div>
   )
 }

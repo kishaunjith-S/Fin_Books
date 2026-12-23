@@ -41,9 +41,11 @@ public class InvoiceController {
             @RequestParam(required = false) String search,
             @RequestParam(required = false) InvoiceStatus status,
             @RequestParam(required = false) Long customerId,
+            // true: only invoices with money still owed (issued or partly paid).
+            @RequestParam(defaultValue = "false") boolean unpaid,
             @PageableDefault(size = 20, sort = {"invoiceDate", "id"}, direction = Sort.Direction.DESC)
             Pageable pageable) {
-        return invoiceService.listInvoices(search, status, customerId, pageable);
+        return invoiceService.listInvoices(search, status, customerId, unpaid, pageable);
     }
 
     @GetMapping("/{id}")

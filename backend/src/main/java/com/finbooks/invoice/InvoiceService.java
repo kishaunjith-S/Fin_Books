@@ -5,7 +5,10 @@ import java.math.RoundingMode;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.util.ArrayList;
+import java.util.Collection;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
 
@@ -14,6 +17,7 @@ import org.springframework.data.domain.Pageable;
 import org.springframework.data.domain.Sort;
 import org.springframework.data.jpa.domain.Specification;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 
 import com.finbooks.common.exception.BadRequestException;
@@ -67,7 +71,7 @@ public class InvoiceService {
 
     @Transactional(readOnly = true)
     public PageResponse<InvoiceSummaryResponse> listInvoices(
-            String search, InvoiceStatus status, Long customerId, Pageable pageable) {
+            String search, InvoiceStatus status, Long customerId, boolean unpaid, Pageable pageable) {
         checkSortFields(pageable.getSort());
 
         List<Specification<Invoice>> conditions = new ArrayList<>();
@@ -80,6 +84,9 @@ public class InvoiceService {
         }
         if (customerId != null) {
             conditions.add(InvoiceSpecifications.forCustomer(customerId));
+        }
+        if (unpaid) {
+            conditions.add(InvoiceSpecifications.isUnpaid());
         }
 
         Page<Invoice> page = invoiceRepository.findAll(Specification.allOf(conditions), pageable);
@@ -178,6 +185,10 @@ public class InvoiceService {
     @Transactional
     public InvoiceResponse voidInvoice(Long id) {
         Invoice invoice = findInvoiceForUpdate(id);
+        if (invoice.getAmountPaid().signum() > 0) {
+            throw new ConflictException("Invoice " + invoice.getInvoiceNumber()
+                    + " has received payments; delete them before voiding it");
+        }
         if (invoice.getStatus() != InvoiceStatus.ISSUED) {
             String which = invoice.isDraft() ? "a draft; delete it instead" : invoice.getStatus().toString();
             throw new ConflictException("Only issued invoices can be voided; this invoice is " + which);
@@ -185,6 +196,61 @@ public class InvoiceService {
         invoice.markVoid(Instant.now());
         invoiceRepository.flush();
         return InvoiceResponse.from(invoice);
+    }
+
+    // --- payments (called by PaymentService, inside its transaction) ---
+
+    /**
+     * Adds a payment's shares (invoice id -> amount) to the customer's invoices.
+     * The invoices are locked in id order first, so two payments at the same moment are
+     * checked one after the other and can never together pay more than an invoice's balance.
+     *
+     * MANDATORY: only callable inside an existing transaction (the payment's), so the
+     * invoices and the payment are saved together or not at all.
+     *
+     * @return the locked invoices, by id, for the payment's allocations to point at
+     */
+    @Transactional(propagation = Propagation.MANDATORY)
+    public Map<Long, Invoice> receivePayment(Long customerId, Map<Long, BigDecimal> shares) {
+        Map<Long, Invoice> invoices = lockInvoices(shares.keySet());
+        for (Map.Entry<Long, BigDecimal> share : shares.entrySet()) {
+            Invoice invoice = invoices.get(share.getKey());
+            String name = invoice.isDraft() ? "Draft #" + invoice.getId() : invoice.getInvoiceNumber();
+            if (!invoice.getCustomer().getId().equals(customerId)) {
+                throw new BadRequestException("Invoice " + name + " belongs to another customer");
+            }
+            if (!invoice.canReceivePayment()) {
+                throw new ConflictException("Invoice " + name + " is " + invoice.getStatus()
+                        + "; only issued invoices with a balance due can receive payments");
+            }
+            if (share.getValue().compareTo(invoice.getBalanceDue()) > 0) {
+                throw new ConflictException("Invoice " + name + " has only " + invoice.getBalanceDue()
+                        + " due, less than the " + share.getValue() + " applied to it");
+            }
+            invoice.receivePayment(share.getValue());
+        }
+        return invoices;
+    }
+
+    /** Takes a deleted payment's shares back off its invoices (locked in id order, as above). */
+    @Transactional(propagation = Propagation.MANDATORY)
+    public void reversePayment(Map<Long, BigDecimal> shares) {
+        Map<Long, Invoice> invoices = lockInvoices(shares.keySet());
+        shares.forEach((invoiceId, amount) -> invoices.get(invoiceId).reversePayment(amount));
+    }
+
+    private Map<Long, Invoice> lockInvoices(Collection<Long> ids) {
+        Map<Long, Invoice> invoices = new LinkedHashMap<>();
+        for (Invoice invoice : invoiceRepository.findAllForUpdate(ids, currentOrganizationId())) {
+            invoices.put(invoice.getId(), invoice);
+        }
+        for (Long id : ids) {
+            if (!invoices.containsKey(id)) {
+                // Missing, or another organization's: the same answer, so ids reveal nothing.
+                throw new BadRequestException("Invoice " + id + " was not found");
+            }
+        }
+        return invoices;
     }
 
     // --- building a draft from the request ---

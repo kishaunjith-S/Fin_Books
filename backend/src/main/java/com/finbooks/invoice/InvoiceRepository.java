@@ -1,5 +1,7 @@
 package com.finbooks.invoice;
 
+import java.util.Collection;
+import java.util.List;
 import java.util.Optional;
 
 import org.springframework.data.jpa.repository.JpaRepository;
@@ -23,4 +25,13 @@ public interface InvoiceRepository extends JpaRepository<Invoice, Long>, JpaSpec
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("select i from Invoice i where i.id = :id and i.organization.id = :organizationId")
     Optional<Invoice> findForUpdate(@Param("id") Long id, @Param("organizationId") Long organizationId);
+
+    /**
+     * Locks several invoices at once, always in id order (ORDER BY happens before FOR UPDATE).
+     * Two payments touching invoices 3 and 5 then both lock 3 first: one waits for the other
+     * instead of each holding one lock and waiting for the other's (a deadlock).
+     */
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("select i from Invoice i where i.id in :ids and i.organization.id = :organizationId order by i.id")
+    List<Invoice> findAllForUpdate(@Param("ids") Collection<Long> ids, @Param("organizationId") Long organizationId);
 }

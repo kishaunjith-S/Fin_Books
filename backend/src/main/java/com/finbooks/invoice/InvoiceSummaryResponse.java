@@ -15,7 +15,9 @@ public record InvoiceSummaryResponse(
         LocalDate dueDate,
         Long customerId,
         String customerName,
-        BigDecimal total) {
+        BigDecimal total,
+        BigDecimal amountPaid,
+        BigDecimal balanceDue) {
 
     public static InvoiceSummaryResponse from(Invoice invoice) {
         return new InvoiceSummaryResponse(
@@ -26,6 +28,8 @@ public record InvoiceSummaryResponse(
                 invoice.getDueDate(),
                 invoice.getCustomer().getId(),
                 invoice.getCustomerName(),
-                invoice.getTotal());
+                invoice.getTotal(),
+                invoice.getAmountPaid(),
+                invoice.getBalanceDue());
     }
 }

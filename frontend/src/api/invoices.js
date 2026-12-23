@@ -1,13 +1,16 @@
 import apiClient from './client'
 
 /** GET /api/invoices (newest first). Resolves to a PageResponse of invoice summaries (no lines). */
-export async function listInvoices({ search, status, customerId, page, size = 20 }) {
+export async function listInvoices({ search, status, customerId, unpaid, sort, page, size = 20 }) {
   const params = { page, size }
   if (search) params.search = search
   if (status) params.status = status
   if (customerId) params.customerId = customerId
+  if (unpaid) params.unpaid = true // only invoices with money still owed
+  if (sort) params.sort = sort // e.g. ['invoiceDate,asc', 'id,asc']
 
-  const response = await apiClient.get('/invoices', { params })
+  // paramsSerializer "repeat": sort=a&sort=b, the form Spring reads (not sort[]=a&sort[]=b).
+  const response = await apiClient.get('/invoices', { params, paramsSerializer: { indexes: null } })
   return response.data
 }
 

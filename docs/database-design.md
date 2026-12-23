@@ -9,8 +9,8 @@ Last updated: 2026-12-16 (end of Phase 1)
 | Server | PostgreSQL 18, local Windows service, port 5432 |
 | Database | `fin_books` (UTF8), owned by `finbooks_app` |
 | App login | `finbooks_app` (not a superuser) |
-| Tables | `organizations`, `customers`, `vendors`, plus `flyway_schema_history` (Flyway's own) |
-| Migrations | `V1__create_organizations.sql`, `V2__seed_default_organization.sql`, `V3__create_customers.sql`, `V4__create_vendors.sql` |
+| Tables | `organizations`, `customers`, `vendors`, `items`, `invoices`, `invoice_items`, `invoice_number_sequences`, `payments`, `payment_allocations`, plus `flyway_schema_history` (Flyway's own) |
+| Migrations | V1 to V10 in `backend/src/main/resources/db/migration/` (latest: `V10__create_payments.sql`) |
 
 Setup script: [setup/create-database.sql](setup/create-database.sql).
 
@@ -204,13 +204,52 @@ A second issue in the same organization waits at step 2 and then reads the updat
 
 - `invoices.organization_name VARCHAR(150) NOT NULL`, copied from the organization on every draft save and again on issue (the name decides no figures, so a rename needs no new save). An issued invoice keeps the name it was issued under, even if the organization is renamed later. The migration filled existing invoices from their organization before adding `NOT NULL`.
 
+### payments and payment_allocations (V10)
+
+A payment is money received from one customer, split across one or more of their invoices.
+
+**payments**
+
+| Column | Type | Notes |
+|---|---|---|
+| `id` | `BIGINT` identity | |
+| `organization_id` | `BIGINT NOT NULL` | FK → organizations, `ON DELETE RESTRICT` |
+| `customer_id` | `BIGINT NOT NULL` | FK → customers, `ON DELETE RESTRICT` (a customer with payments cannot be deleted) |
+| `payment_date` | `DATE NOT NULL` | not in the future (checked by the service) |
+| `amount` | `NUMERIC(15,2) NOT NULL` | `ck_payments_amount_positive` |
+| `mode` | `VARCHAR(15) NOT NULL` | `ck_payments_mode`: CASH, BANK_TRANSFER, UPI, CHEQUE, CARD |
+| `reference` | `VARCHAR(50)` | UTR or cheque number |
+| `notes` | `VARCHAR(500)` | |
+| `created_at` | `TIMESTAMPTZ NOT NULL` | |
+
+Index `ix_payments_organization_id_payment_date` (date descending, the list's order) and `ix_payments_customer_id`.
+
+**payment_allocations**: how much of a payment went to each invoice.
+
+| Column | Type | Notes |
+|---|---|---|
+| `id` | `BIGINT` identity | |
+| `payment_id` | `BIGINT NOT NULL` | FK → payments, `ON DELETE CASCADE` (the split goes with its payment) |
+| `invoice_id` | `BIGINT NOT NULL` | FK → invoices, `ON DELETE RESTRICT` |
+| `amount` | `NUMERIC(15,2) NOT NULL` | `ck_payment_allocations_amount_positive` |
+
+`uq_payment_allocations_payment_id_invoice_id`: one share per invoice per payment. Index `ix_payment_allocations_invoice_id` (an invoice's payments).
+
+**invoices.amount_paid** `NUMERIC(15,2) NOT NULL DEFAULT 0`: the sum of the invoice's shares, kept by the service (stored, so balances and statuses need no adding up on every list). Checks:
+- `ck_invoices_amount_paid_range`: 0 ≤ amount_paid ≤ total (no overpaying).
+- `ck_invoices_status_matches_amount_paid`: DRAFT, ISSUED and VOID have nothing paid; PARTIALLY_PAID is strictly between 0 and the total; PAID is exactly the total. So a void invoice can never keep money, and the status can never disagree with the money.
+
+Rules kept by the service: the shares add up exactly to the payment; only the payment's customer's ISSUED or PARTIALLY_PAID invoices; invoices are locked (`SELECT … FOR UPDATE`, in id order so two payments never wait on each other) before their balance is read. Payments are not edited: deleting one takes every share back off its invoice.
+
+Left out: advance payments / customer credit, TDS, refunds, receipts as PDF, bank reconciliation, journal entries (Phase 9).
+
 ## 5. Planned tables by phase
 
 | Phase | Tables |
 |---|---|
 | 3 | `organizations` ✅, `customers` ✅, `vendors` ✅ |
 | 5 | `items` ✅, `invoices` ✅, `invoice_items` ✅, `invoice_number_sequences` ✅ |
-| 6 | `payments`, `payment_allocations`, `expenses`, `expense_categories` |
+| 6 | `payments` ✅, `payment_allocations` ✅, `expenses`, `expense_categories` |
 | 7 | `users`, roles / memberships |
 | 9 | `accounts` (chart of accounts), `journal_entries`, `journal_lines` |
 

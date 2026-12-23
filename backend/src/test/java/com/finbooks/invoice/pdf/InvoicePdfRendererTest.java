@@ -43,7 +43,7 @@ class InvoicePdfRendererTest {
                 "Acme Private Limited", "29ABCDE1234F1Z5", "12 MG Road", null, "Bengaluru", "560001",
                 "Demo Company", "29AAAAA0000A1Z5", "29", "27",
                 money("250250.00"), money("0.00"), money("0.00"), money("45045.00"), money("295295.00"),
-                "Thank you for your business.", lines,
+                money("0.00"), money("295295.00"), "Thank you for your business.", lines,
                 Instant.parse("2026-12-23T06:00:00Z"), voidedAt, Instant.now(), Instant.now());
     }
 
@@ -93,13 +93,31 @@ class InvoicePdfRendererTest {
         InvoiceResponse sameState = new InvoiceResponse(issued.id(), issued.invoiceNumber(), issued.status(),
                 issued.invoiceDate(), issued.dueDate(), issued.customerId(), issued.customerName(), null,
                 null, null, null, null, "Demo Company", "29AAAAA0000A1Z5", "29", "29",
-                money("1250.00"), money("112.50"), money("112.50"), money("0.00"), money("1475.00"), null, intra,
+                money("1250.00"), money("112.50"), money("112.50"), money("0.00"), money("1475.00"),
+                money("0.00"), money("1475.00"), null, intra,
                 issued.issuedAt(), null, issued.createdAt(), issued.updatedAt());
 
         String text = text(renderer.render(sameState));
 
         assertThat(text).contains("CGST", "SGST", "₹112.50", "₹1,475.00", "100 pcs").doesNotContain("IGST");
         assertThat(text).contains("Rupees One Thousand Four Hundred Seventy-Five Only");
+    }
+
+    @Test
+    void partlyPaidInvoiceShowsTheBalanceDue() throws IOException {
+        InvoiceResponse issued = interState(InvoiceStatus.ISSUED, null);
+        InvoiceResponse partlyPaid = new InvoiceResponse(issued.id(), issued.invoiceNumber(),
+                InvoiceStatus.PARTIALLY_PAID, issued.invoiceDate(), issued.dueDate(), issued.customerId(),
+                issued.customerName(), issued.customerGstin(), null, null, null, null, issued.organizationName(),
+                issued.organizationGstin(), issued.organizationStateCode(), issued.placeOfSupply(),
+                issued.subtotal(), issued.cgstAmount(), issued.sgstAmount(), issued.igstAmount(), issued.total(),
+                money("95295.00"), money("200000.00"), null, issued.lines(),
+                issued.issuedAt(), null, issued.createdAt(), issued.updatedAt());
+
+        String text = text(renderer.render(partlyPaid));
+
+        assertThat(text).contains("Amount paid", "₹95,295.00", "Balance due", "₹2,00,000.00");
+        assertThat(text(renderer.render(issued))).doesNotContain("Balance due"); // nothing paid yet
     }
 
     @Test
@@ -119,7 +137,8 @@ class InvoicePdfRendererTest {
         InvoiceResponse plain = new InvoiceResponse(issued.id(), issued.invoiceNumber(), issued.status(),
                 issued.invoiceDate(), issued.dueDate(), issued.customerId(), issued.customerName(), null,
                 null, null, null, null, "Demo Company", null, "29", "29",
-                money("2500.00"), money("0.00"), money("0.00"), money("0.00"), money("2500.00"), null, untaxed,
+                money("2500.00"), money("0.00"), money("0.00"), money("0.00"), money("2500.00"),
+                money("0.00"), money("2500.00"), null, untaxed,
                 issued.issuedAt(), null, issued.createdAt(), issued.updatedAt());
 
         String text = text(renderer.render(plain));

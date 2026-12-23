@@ -285,6 +285,12 @@ public class InvoicePdfRenderer {
         amount.setHorizontalAlignment(Element.ALIGN_RIGHT);
         table.addCell(name);
         table.addCell(amount);
+
+        // Once money has come in, show what is still owed.
+        if (invoice.amountPaid().signum() > 0) {
+            total(table, "Amount paid", invoice.amountPaid(), regular);
+            total(table, "Balance due", invoice.balanceDue(), bold);
+        }
         return table;
     }
 

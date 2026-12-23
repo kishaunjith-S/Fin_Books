@@ -55,6 +55,7 @@ export default function InvoiceListPage() {
               <th className={thClass}>Due date</th>
               <th className={thClass}>Status</th>
               <th className={`${thClass} text-right`}>Total</th>
+              <th className={`${thClass} text-right`}>Balance due</th>
             </tr>
           </thead>
           <tbody className={loading ? 'opacity-50' : undefined}>
@@ -75,12 +76,16 @@ export default function InvoiceListPage() {
                 <td className={`${tdClass} whitespace-nowrap text-right tabular-nums`}>
                   {formatRupees(invoice.total)}
                 </td>
+                <td className={`${tdClass} whitespace-nowrap text-right tabular-nums`}>
+                  {/* Nothing is owed on a draft (not sent yet) or a void invoice. */}
+                  {invoice.status === 'DRAFT' || invoice.status === 'VOID' ? '—' : formatRupees(invoice.balanceDue)}
+                </td>
               </tr>
             ))}
 
             {!loading && !error && invoices.length === 0 && (
               <tr>
-                <td colSpan={6} className="px-4 py-10 text-center text-slate-500">
+                <td colSpan={7} className="px-4 py-10 text-center text-slate-500">
                   No invoices match these filters.
                 </td>
               </tr>

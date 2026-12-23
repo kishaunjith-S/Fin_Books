@@ -4,6 +4,7 @@ import { describe, expect, it, vi } from 'vitest'
 import { listCustomers } from '../../api/customers'
 import { createInvoice, downloadInvoicePdf, getInvoice, issueInvoice, previewInvoice, voidInvoice } from '../../api/invoices'
 import { listItems } from '../../api/items'
+import { listPaymentsForInvoice } from '../../api/payments'
 import { renderWithRouter } from '../../test/renderWithRouter'
 import { saveFile } from '../../utils/saveFile'
 import InvoicePage from './InvoicePage'
@@ -20,6 +21,7 @@ vi.mock('../../api/invoices', () => ({
 }))
 vi.mock('../../api/customers', () => ({ listCustomers: vi.fn() }))
 vi.mock('../../api/items', () => ({ listItems: vi.fn() }))
+vi.mock('../../api/payments', () => ({ listPaymentsForInvoice: vi.fn() }))
 vi.mock('../../utils/saveFile', () => ({ saveFile: vi.fn() }))
 
 const page = (content) => ({ content, page: 0, size: 100, totalElements: content.length, totalPages: 1 })
@@ -46,6 +48,7 @@ const ISSUED = {
 function renderPage(url) {
   listCustomers.mockResolvedValue(page([ACME]))
   listItems.mockResolvedValue(page([PEN]))
+  listPaymentsForInvoice.mockResolvedValue([])
   return renderWithRouter(url, [
     { path: '/invoices', element: <p>invoice list</p> },
     { path: '/invoices/new', element: <InvoicePage /> },
@@ -189,5 +192,20 @@ describe('InvoicePage (issued invoice)', () => {
     downloadInvoicePdf.mockRejectedValueOnce({ response: { status: 409, data: { detail: 'Not available' } } })
     await user.click(screen.getByRole('button', { name: 'Download PDF' }))
     expect(await screen.findByRole('alert')).toHaveTextContent('Not available')
+  })
+
+  it('a partly paid invoice shows its payments, its balance and a Record payment link', async () => {
+    getInvoice.mockResolvedValue({ ...ISSUED, status: 'PARTIALLY_PAID', amountPaid: 1000, balanceDue: 475 })
+    renderPage('/invoices/12')
+    listPaymentsForInvoice.mockResolvedValue([
+      { paymentId: 7, paymentDate: '2026-12-20', mode: 'UPI', reference: 'UTR9', amountApplied: 1000 },
+    ])
+
+    expect(await screen.findByRole('link', { name: 'Payment #7' })).toHaveAttribute('href', '/payments/7')
+    expect(screen.getByText('Overdue')).toBeInTheDocument() // still owed after its due date (1 Dec)
+    expect(screen.getByText('Balance due')).toBeInTheDocument()
+    expect(screen.getByText('₹475.00')).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'Record payment' })).toHaveAttribute('href', '/payments/new?invoiceId=12')
+    expect(screen.queryByRole('button', { name: 'Void invoice' })).not.toBeInTheDocument()
   })
 })
