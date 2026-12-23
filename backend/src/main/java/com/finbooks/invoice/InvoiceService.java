@@ -6,6 +6,7 @@ import java.time.Instant;
 import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Objects;
 import java.util.Set;
 
 import org.springframework.data.domain.Page;
@@ -24,6 +25,7 @@ import com.finbooks.customer.CustomerService;
 import com.finbooks.item.Item;
 import com.finbooks.item.ItemService;
 import com.finbooks.organization.CurrentOrganizationProvider;
+import com.finbooks.organization.OrganizationResponse;
 import com.finbooks.organization.OrganizationService;
 
 /**
@@ -125,6 +127,14 @@ public class InvoiceService {
         if (!invoice.getCustomer().isActive()) {
             throw new BadRequestException("Customer '" + invoice.getCustomerName() + "' is inactive");
         }
+        // The tax was worked out from the organization's GST details at the last save.
+        // If they changed since, issuing would print outdated details and tax.
+        OrganizationResponse organization = organizationService.getCurrentOrganization();
+        if (!Objects.equals(organization.gstin(), invoice.getOrganizationGstin())
+                || !organization.stateCode().equals(invoice.getOrganizationStateCode())) {
+            throw new ConflictException("Your organization's GST details changed since this draft was saved; "
+                    + "save the draft again to update its tax, then issue it");
+        }
 
         invoice.issue(numberGenerator.nextNumber(currentOrganizationId()), Instant.now());
         invoiceRepository.flush();
@@ -170,8 +180,9 @@ public class InvoiceService {
         for (int i = 0; i < request.lines().size(); i++) {
             lines.add(toLine(request.lines().get(i), i + 1));
         }
-        boolean sameState = placeOfSupply.equals(organizationService.getCurrentStateCode());
-        invoice.replaceLines(lines, sameState);
+        OrganizationResponse organization = organizationService.getCurrentOrganization();
+        invoice.setSeller(organization.gstin(), organization.stateCode());
+        invoice.replaceLines(lines);
     }
 
     /** A request line -> an entity line, filling empty fields from the chosen item. */

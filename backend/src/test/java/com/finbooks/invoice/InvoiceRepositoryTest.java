@@ -89,8 +89,9 @@ class InvoiceRepositoryTest {
         Invoice invoice = new Invoice(org);
         invoice.billTo(customer);
         invoice.setDates(DEC_23, DEC_23.plusDays(30));
+        invoice.setSeller("29AAAAA0000A1Z5", "29");
         invoice.setPlaceOfSupply("29");
-        invoice.replaceLines(List.of(lines), true);
+        invoice.replaceLines(List.of(lines));
         return invoiceRepository.saveAndFlush(invoice);
     }
 
@@ -117,7 +118,7 @@ class InvoiceRepositoryTest {
         Invoice saved = draft(penLine("1"), penLine("2"));
 
         // New line 1 and 2 are inserted while the old line 1 and 2 still exist.
-        saved.replaceLines(List.of(penLine("5"), penLine("6"), penLine("7")), true);
+        saved.replaceLines(List.of(penLine("5"), penLine("6"), penLine("7")));
         invoiceRepository.flush();
 
         Invoice loaded = reload(saved.getId());
@@ -208,6 +209,21 @@ class InvoiceRepositoryTest {
 
         assertThatThrownBy(() -> jdbc.update(
                 "UPDATE invoices SET status = 'ISSUED', invoice_number = 'INV-000001' WHERE id = ?", saved.getId()))
+                .isInstanceOf(DataIntegrityViolationException.class);
+    }
+
+    @Test
+    void databaseRejectsGstOnAnInvoiceWithoutASellerGstin() {
+        Invoice saved = draft(penLine("1"));   // charges CGST + SGST
+
+        assertThatThrownBy(() -> jdbc.update("UPDATE invoices SET organization_gstin = NULL WHERE id = ?", saved.getId()))
+                .isInstanceOf(DataIntegrityViolationException.class);
+    }
+
+    @Test
+    void databaseRejectsACustomerGstinFromAnotherState() {
+        assertThatThrownBy(() -> jdbc.update(
+                "UPDATE customers SET gstin = '27ABCDE1234F1Z5' WHERE id = ?", customer.getId()))   // state is 29
                 .isInstanceOf(DataIntegrityViolationException.class);
     }
 

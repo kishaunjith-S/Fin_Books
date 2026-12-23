@@ -1,5 +1,8 @@
 package com.finbooks.organization;
 
+import com.finbooks.common.validation.GstRegistration;
+import com.finbooks.common.validation.GstinMatchesState;
+
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.Size;
@@ -8,6 +11,7 @@ import jakarta.validation.constraints.Size;
  * Body of PUT /api/organization. Only the editable fields: id, currency and
  * timestamps cannot be sent, so they cannot be changed through the API.
  */
+@GstinMatchesState
 public record UpdateOrganizationRequest(
 
         @NotBlank
@@ -23,5 +27,5 @@ public record UpdateOrganizationRequest(
 
         @NotBlank
         @Pattern(regexp = "^[0-9]{2}$", message = "must be a 2-digit GST state code")
-        String stateCode) {
+        String stateCode) implements GstRegistration {
 }

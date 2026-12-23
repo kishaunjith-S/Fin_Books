@@ -32,6 +32,7 @@ import com.finbooks.item.ItemService;
 import com.finbooks.item.ItemType;
 import com.finbooks.organization.CurrentOrganizationProvider;
 import com.finbooks.organization.Organization;
+import com.finbooks.organization.OrganizationResponse;
 import com.finbooks.organization.OrganizationService;
 
 /** Unit tests for InvoiceService: Mockito mocks, no Spring, no database. */
@@ -40,6 +41,12 @@ class InvoiceServiceTest {
 
     private static final Long ORG_ID = 1L;
     private static final LocalDate DEC_23 = LocalDate.of(2026, 12, 23);
+
+    /** The organization as the service sees it: GST-registered in Karnataka (29). */
+    private static final OrganizationResponse REGISTERED =
+            new OrganizationResponse(ORG_ID, "Demo Company", "29AAAAA0000A1Z5", "29", "INR", null, null);
+    private static final OrganizationResponse UNREGISTERED =
+            new OrganizationResponse(ORG_ID, "Demo Company", null, "29", "INR", null, null);
 
     @Mock
     private InvoiceRepository invoiceRepository;
@@ -95,7 +102,7 @@ class InvoiceServiceTest {
     /** Stubs for a create that reaches save(); organization state is Karnataka (29). */
     private void readyToSave() {
         when(organizationService.getCurrentOrganizationReference()).thenReturn(organization);
-        when(organizationService.getCurrentStateCode()).thenReturn("29");
+        when(organizationService.getCurrentOrganization()).thenReturn(REGISTERED);
         when(customerService.getCustomerForInvoice(75L)).thenReturn(acme);
         when(invoiceRepository.save(any(Invoice.class))).thenAnswer(invocation -> invocation.getArgument(0));
     }
@@ -207,7 +214,7 @@ class InvoiceServiceTest {
 
     @Test
     void updateReplacesTheLinesAndRecalculates() {
-        when(organizationService.getCurrentStateCode()).thenReturn("29");
+        when(organizationService.getCurrentOrganization()).thenReturn(REGISTERED);
         when(customerService.getCustomerForInvoice(75L)).thenReturn(acme);
         when(itemService.getItemForInvoice(5L)).thenReturn(pen);
         Invoice existing = new Invoice(organization);
@@ -243,9 +250,11 @@ class InvoiceServiceTest {
 
     // --- issue and void ---
 
+    /** A draft saved while the organization was REGISTERED. */
     private Invoice draftFor(Customer customer) {
         Invoice invoice = new Invoice(organization);
         invoice.billTo(customer);
+        invoice.setSeller(REGISTERED.gstin(), REGISTERED.stateCode());
         return invoice;
     }
 
@@ -258,6 +267,7 @@ class InvoiceServiceTest {
     @Test
     void issueGivesTheDraftTheNextNumber() {
         when(invoiceRepository.findForUpdate(9L, ORG_ID)).thenReturn(Optional.of(draftFor(acme)));
+        when(organizationService.getCurrentOrganization()).thenReturn(REGISTERED);
         when(numberGenerator.nextNumber(ORG_ID)).thenReturn("INV-000007");
 
         InvoiceResponse invoice = invoiceService.issueInvoice(9L);
@@ -287,6 +297,34 @@ class InvoiceServiceTest {
                 .isInstanceOf(BadRequestException.class)
                 .hasMessageContaining("inactive");
         verify(numberGenerator, never()).nextNumber(any());
+    }
+
+    @Test
+    void draftSavedBeforeTheGstDetailsChangedCannotBeIssued() {
+        when(invoiceRepository.findForUpdate(9L, ORG_ID)).thenReturn(Optional.of(draftFor(acme)));
+        // The organization has since removed its GSTIN.
+        when(organizationService.getCurrentOrganization()).thenReturn(UNREGISTERED);
+
+        assertThatThrownBy(() -> invoiceService.issueInvoice(9L))
+                .isInstanceOf(ConflictException.class)
+                .hasMessageContaining("GST details changed");
+        verify(numberGenerator, never()).nextNumber(any());
+    }
+
+    @Test
+    void unregisteredOrganizationChargesNoGst() {
+        when(organizationService.getCurrentOrganizationReference()).thenReturn(organization);
+        when(organizationService.getCurrentOrganization()).thenReturn(UNREGISTERED);
+        when(customerService.getCustomerForInvoice(75L)).thenReturn(acme);
+        when(invoiceRepository.save(any(Invoice.class))).thenAnswer(invocation -> invocation.getArgument(0));
+        when(itemService.getItemForInvoice(5L)).thenReturn(pen);   // the item itself is 18%
+
+        InvoiceResponse invoice = invoiceService.createInvoice(request(null, null, itemLine(5L, "100")));
+
+        assertThat(invoice.organizationGstin()).isNull();
+        assertThat(invoice.lines().getFirst().gstRate()).isEqualByComparingTo("0");
+        assertThat(invoice.cgstAmount().add(invoice.sgstAmount()).add(invoice.igstAmount())).isEqualByComparingTo("0");
+        assertThat(invoice.total()).isEqualByComparingTo("1250.00");
     }
 
     @Test

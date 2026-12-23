@@ -78,6 +78,22 @@ class VendorControllerTest {
     }
 
     @Test
+    void gstinFromAnotherStateIsReportedOnTheGstinField() {
+        MvcTestResult result = mvc.post().uri("/api/vendors")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("""
+                        {"displayName": "SteelCo Supplies", "gstin": "27ABCDE1234F1Z5",
+                         "stateCode": "29", "paymentTermsDays": 15}
+                        """)
+                .exchange();
+
+        assertThat(result).hasStatus(HttpStatus.BAD_REQUEST);
+        assertThat(result).bodyJson().extractingPath("$.fieldErrors.gstin")
+                .isEqualTo("must start with the selected state's code");
+        verify(vendorService, never()).createVendor(any());
+    }
+
+    @Test
     void listPassesFiltersAndPagingToService() {
         when(vendorService.listVendors(eq("steel"), eq(false), any()))
                 .thenReturn(new PageResponse<>(List.of(steelCo), 0, 10, 1, 1));

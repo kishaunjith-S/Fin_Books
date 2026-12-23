@@ -91,4 +91,4 @@ Open http://localhost:5173. Start the backend first: the dashboard shows its sta
 
 ## Status
 
-Phases 1–4 done: foundation, Spring Boot fundamentals, organization/customer/vendor APIs, and the React app (layout, customer and vendor screens, tests). Phase 5 (invoicing) in progress: items and the invoice API (drafts with GST, issue with consecutive numbers, void) are done; GST rules and invoice screens are next. Details in [docs/progress.md](docs/progress.md).
+Phases 1–4 done: foundation, Spring Boot fundamentals, organization/customer/vendor APIs, and the React app (layout, customer and vendor screens, tests). Phase 5 (invoicing) in progress: items and the invoice API (drafts with GST, issue with consecutive numbers, void) are done; GST rules (no GST without a GSTIN, GSTIN must match its state) are done; invoice screens are next. Details in [docs/progress.md](docs/progress.md).

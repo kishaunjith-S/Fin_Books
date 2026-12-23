@@ -16,6 +16,11 @@ describe('validateContact', () => {
     expect(validateContact(valid, { postalCodeField: 'postalCode' })).toEqual({})
   })
 
+  it("needs the GSTIN to start with the selected state's code", () => {
+    const errors = validateContact({ ...valid, stateCode: '29' }, { postalCodeField: 'postalCode' })
+    expect(errors).toEqual({ gstin: "must start with the selected state's code (29)" })
+  })
+
   it('treats empty optional fields as valid', () => {
     const minimal = { displayName: 'A', email: '', phone: '', gstin: '', stateCode: '29', postalCode: '', paymentTermsDays: '0' }
     expect(validateContact(minimal, { postalCodeField: 'postalCode' })).toEqual({})

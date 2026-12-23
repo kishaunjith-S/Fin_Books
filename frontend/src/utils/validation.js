@@ -23,7 +23,12 @@ export function validateContact(values, { postalCodeField }) {
   if (text('phone') && !PATTERNS.phone.test(text('phone'))) {
     errors.phone = 'must be 7-20 characters: digits, spaces, +, -, ( )'
   }
-  if (text('gstin') && !PATTERNS.gstin.test(text('gstin'))) errors.gstin = 'must be a valid 15-character GSTIN'
+  if (text('gstin') && !PATTERNS.gstin.test(text('gstin'))) {
+    errors.gstin = 'must be a valid 15-character GSTIN'
+  } else if (text('gstin') && values.stateCode && !text('gstin').startsWith(values.stateCode)) {
+    // A GSTIN's first two digits are its state code (same rule as the backend's @GstinMatchesState).
+    errors.gstin = `must start with the selected state's code (${values.stateCode})`
+  }
   if (!values.stateCode) errors.stateCode = 'must not be blank'
   if (text(postalCodeField) && !PATTERNS.pin.test(text(postalCodeField))) {
     errors[postalCodeField] = 'must be a 6-digit PIN code'

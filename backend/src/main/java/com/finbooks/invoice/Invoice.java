@@ -84,6 +84,13 @@ public class Invoice {
     @Column(name = "billing_postal_code", length = 6)
     private String billingPostalCode;
 
+    // The seller's GST details, copied from the organization (V8). No GSTIN -> no GST.
+    @Column(name = "organization_gstin", length = 15)
+    private String organizationGstin;
+
+    @Column(name = "organization_state_code", nullable = false, length = 2)
+    private String organizationStateCode;
+
     @Column(name = "place_of_supply", nullable = false, length = 2)
     private String placeOfSupply;
 
@@ -160,6 +167,12 @@ public class Invoice {
         this.billingPostalCode = customer.getBillingPostalCode();
     }
 
+    /** Copies the organization's GST details; they decide the tax in replaceLines. */
+    public void setSeller(String gstin, String stateCode) {
+        this.organizationGstin = gstin;
+        this.organizationStateCode = stateCode;
+    }
+
     public void setDates(LocalDate invoiceDate, LocalDate dueDate) {
         this.invoiceDate = invoiceDate;
         this.dueDate = dueDate;
@@ -175,13 +188,16 @@ public class Invoice {
 
     /**
      * Replaces all lines, numbers them 1, 2, 3..., works out each line's GST and the totals.
-     * sameState: is the place of supply the organization's own state?
+     * Call setSeller and setPlaceOfSupply first: they decide the tax.
+     *   - Seller has no GSTIN: not GST-registered, so every line is charged 0%.
+     *   - Place of supply = seller's state: CGST + SGST; otherwise IGST.
      */
-    public void replaceLines(List<InvoiceLine> newLines, boolean sameState) {
+    public void replaceLines(List<InvoiceLine> newLines) {
+        boolean sameState = placeOfSupply.equals(organizationStateCode);
         lines.clear();
         short number = 1;
         for (InvoiceLine line : newLines) {
-            line.attach(this, number++, sameState);
+            line.attach(this, number++, sameState, isGstRegistered());
             lines.add(line);
         }
 
@@ -211,6 +227,11 @@ public class Invoice {
         }
         this.status = InvoiceStatus.VOID;
         this.voidedAt = now;
+    }
+
+    /** Was the seller GST-registered when this invoice was last saved? */
+    public boolean isGstRegistered() {
+        return organizationGstin != null;
     }
 
     public boolean isDraft() {
@@ -274,6 +295,14 @@ public class Invoice {
 
     public String getBillingPostalCode() {
         return billingPostalCode;
+    }
+
+    public String getOrganizationGstin() {
+        return organizationGstin;
+    }
+
+    public String getOrganizationStateCode() {
+        return organizationStateCode;
     }
 
     public String getPlaceOfSupply() {

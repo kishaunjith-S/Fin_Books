@@ -90,10 +90,17 @@ public class InvoiceLine {
         this.gstRate = gstRate;
     }
 
-    /** Called only by Invoice: links the line and works out its amount and tax. */
-    void attach(Invoice invoice, short lineNumber, boolean sameState) {
+    /**
+     * Called only by Invoice: links the line and works out its amount and tax.
+     * An unregistered seller charges no GST, so the line's rate becomes 0 (the rate
+     * stored is always the rate actually charged).
+     */
+    void attach(Invoice invoice, short lineNumber, boolean sameState, boolean gstRegistered) {
         this.invoice = invoice;
         this.lineNumber = lineNumber;
+        if (!gstRegistered) {
+            this.gstRate = BigDecimal.ZERO.setScale(2);
+        }
         GstCalculator.LineTax tax = GstCalculator.calculateLine(quantity, unitPrice, gstRate, sameState);
         this.amount = tax.amount();
         this.cgstAmount = tax.cgst();

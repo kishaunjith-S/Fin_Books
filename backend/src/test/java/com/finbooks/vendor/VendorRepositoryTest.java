@@ -54,7 +54,8 @@ class VendorRepositoryTest {
         vendor.setContactPerson(contact);
         vendor.setEmail(email);
         vendor.setGstin(gstin);
-        vendor.setStateCode(org.getStateCode());
+        // A GSTIN must start with its state code (V8), so a GSTIN decides the state.
+        vendor.setStateCode(gstin != null ? gstin.substring(0, 2) : org.getStateCode());
         if (!active) {
             vendor.deactivate();
         }

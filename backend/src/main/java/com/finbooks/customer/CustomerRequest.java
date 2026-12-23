@@ -1,5 +1,8 @@
 package com.finbooks.customer;
 
+import com.finbooks.common.validation.GstRegistration;
+import com.finbooks.common.validation.GstinMatchesState;
+
 import jakarta.validation.constraints.Email;
 import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Min;
@@ -12,6 +15,7 @@ import jakarta.validation.constraints.Size;
  * Body of POST /api/customers and PUT /api/customers/{id}.
  * Optional text fields may be empty; the service stores empty text as NULL.
  */
+@GstinMatchesState
 public record CustomerRequest(
 
         @NotNull
@@ -56,5 +60,5 @@ public record CustomerRequest(
         @NotNull
         @Min(0)
         @Max(365)
-        Integer paymentTermsDays) {
+        Integer paymentTermsDays) implements GstRegistration {
 }

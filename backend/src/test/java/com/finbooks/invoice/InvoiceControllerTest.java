@@ -42,7 +42,7 @@ class InvoiceControllerTest {
 
     private final InvoiceResponse draft = new InvoiceResponse(
             12L, null, InvoiceStatus.DRAFT, DEC_23, DEC_23.plusDays(30), 75L, "Acme Private Limited",
-            null, null, null, "Bengaluru", null, "29",
+            null, null, null, "Bengaluru", null, "29AAAAA0000A1Z5", "29", "29",
             new BigDecimal("1250.00"), new BigDecimal("112.50"), new BigDecimal("112.50"), new BigDecimal("0.00"),
             new BigDecimal("1475.00"), null,
             List.of(new InvoiceLineResponse(1L, 1, 5L, "Ball Pen", null, "9608", "pcs", new BigDecimal("100.000"),
@@ -136,7 +136,7 @@ class InvoiceControllerTest {
     void issueReturnsTheNumberedInvoice() {
         InvoiceResponse issued = new InvoiceResponse(draft.id(), "INV-000001", InvoiceStatus.ISSUED,
                 draft.invoiceDate(), draft.dueDate(), draft.customerId(), draft.customerName(), null, null, null,
-                null, null, draft.placeOfSupply(), draft.subtotal(), draft.cgstAmount(), draft.sgstAmount(),
+                null, null, draft.organizationGstin(), draft.organizationStateCode(), draft.placeOfSupply(), draft.subtotal(), draft.cgstAmount(), draft.sgstAmount(),
                 draft.igstAmount(), draft.total(), null, draft.lines(),
                 Instant.parse("2026-12-23T10:00:00Z"), null, draft.createdAt(), draft.updatedAt());
         when(invoiceService.issueInvoice(12L)).thenReturn(issued);

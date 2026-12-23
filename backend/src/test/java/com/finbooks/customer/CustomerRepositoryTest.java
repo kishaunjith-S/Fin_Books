@@ -61,7 +61,8 @@ class CustomerRepositoryTest {
         customer.setDisplayName(name);
         customer.setEmail(email);
         customer.setGstin(gstin);
-        customer.setStateCode(org.getStateCode());
+        // A GSTIN must start with its state code (V8), so a GSTIN decides the state.
+        customer.setStateCode(gstin != null ? gstin.substring(0, 2) : org.getStateCode());
         if (!active) {
             customer.deactivate();
         }

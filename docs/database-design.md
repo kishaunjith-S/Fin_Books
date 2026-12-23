@@ -193,6 +193,13 @@ A second issue in the same organization waits at step 2 and then reads the updat
 
 `InvoiceIssueConcurrencyTest` proves both locks: removing the counter lock makes concurrent issues collide on the unique number; removing the invoice lock makes a double-issued draft skip `INV-000001`.
 
+### GST rules (V8)
+
+- **Seller details on invoices:** `invoices.organization_gstin` (nullable) and `organization_state_code` (`NOT NULL`) are copied from the organization on every draft save and frozen on issue. They decide the tax: no GSTIN → the business is not GST-registered → every line is charged 0% (the line's `gst_rate` is stored as 0, the rate actually charged); otherwise place of supply = `organization_state_code` → CGST + SGST, else IGST. `ck_invoices_no_gst_without_gstin` rejects any tax amount on an invoice without a seller GSTIN. Issuing refuses (409) a draft whose seller details differ from the organization's current ones, so issuing never changes totals silently.
+- **GSTIN prefix = state code:** `ck_organizations_gstin_matches_state_code`, `ck_customers_…`, `ck_vendors_…` and `ck_invoices_organization_gstin_matches_state_code`, all `left(gstin, 2) = state_code` (a NULL GSTIN passes). The API checks it first with the class-level `@GstinMatchesState` annotation, which reports the error on the `gstin` field.
+- Existing invoices were filled from their organization by the migration. Demo Company was given the sample GSTIN `29AAAAA0000A1Z5` before V8, so its two invoices (made before this rule) stay valid.
+- Left out: GSTIN checksum, HSN required on lines, composition scheme, reverse charge, exports/SEZ, e-invoicing (IRN), cess.
+
 ## 5. Planned tables by phase
 
 | Phase | Tables |
