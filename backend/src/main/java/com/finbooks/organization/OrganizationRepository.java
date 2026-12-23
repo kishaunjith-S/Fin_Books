@@ -16,5 +16,7 @@ public interface OrganizationRepository extends JpaRepository<Organization, Long
      * SELECT count(*) > 0 FROM organizations WHERE gstin = ? AND id <> ?
      * Used to stop two organizations from sharing one GSTIN.
      */
+    boolean existsByGstin(String gstin);
+
     boolean existsByGstinAndIdNot(String gstin, Long id);
 }

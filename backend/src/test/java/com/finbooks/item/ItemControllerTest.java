@@ -14,6 +14,7 @@ import java.util.List;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
 import org.springframework.data.domain.Pageable;
 import org.springframework.http.HttpStatus;
@@ -28,6 +29,8 @@ import com.finbooks.common.response.PageResponse;
 
 /** Web-layer tests: URLs, status codes, JSON, validation and paging parameters. Service is mocked. */
 @WebMvcTest(ItemController.class)
+// Web layer only: security filters are left out here and tested with the whole app in security/.
+@AutoConfigureMockMvc(addFilters = false)
 class ItemControllerTest {
 
     @Autowired

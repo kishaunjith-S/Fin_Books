@@ -40,7 +40,7 @@ class ExpenseCategoryServiceTest {
     @BeforeEach
     void setUp() {
         categoryService = new ExpenseCategoryService(categoryRepository, expenseRepository, organizationService,
-                new CurrentOrganizationProvider(ORG_ID));
+                () -> ORG_ID);
     }
 
     @Test

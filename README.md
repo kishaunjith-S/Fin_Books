@@ -49,6 +49,18 @@ Requirements: Java 21 and PostgreSQL 18. Maven is downloaded by the included wra
 
    `backend\.env.example` lists every setting the app reads.
 
+3. Make your own key for signing login tokens and add it to `backend\.env` as `JWT_SECRET=...`. This prints 48 random bytes as Base64:
+
+   ```powershell
+   $b = New-Object byte[] 48; [Security.Cryptography.RandomNumberGenerator]::Create().GetBytes($b); [Convert]::ToBase64String($b)
+   ```
+
+   Keep it private: anyone with it could log in as anyone. The backend will not start without it.
+
+### Logging in
+
+Open the app and choose **Create an account**: this makes a new, empty organization with you as its admin. To work with the sample data from earlier phases (Demo Company) instead, run the dev-only script [docs/setup/join-demo-company.sql](docs/setup/join-demo-company.sql) after signing up (instructions inside), then log in again.
+
 ### Start it
 
 Run Maven commands from inside `backend\`:
@@ -103,4 +115,4 @@ The results show as ✓ or ✗ next to each commit on GitHub, and the badge abov
 
 ## Status
 
-Phases 1–4 done: foundation, Spring Boot fundamentals, organization/customer/vendor APIs, and the React app (layout, customer and vendor screens, tests). Phase 5 (invoicing) done: items, the invoice API (drafts with GST, issue with consecutive numbers, void), GST rules (no GST without a GSTIN, GSTIN must match its state), the invoice screens (list, draft editor with live totals, issue, void) and PDF download (amount in words, Indian ₹ grouping). Phase 6 (payments and expenses) done: payments received (one payment split across invoices, balances and statuses kept in step, delete to undo) and expenses (categories, GST worked out by the backend, only GST-registered vendors charge it). Phase 7 (authentication and security) is next. Details in [docs/progress.md](docs/progress.md).
+Phases 1–4 done: foundation, Spring Boot fundamentals, organization/customer/vendor APIs, and the React app (layout, customer and vendor screens, tests). Phase 5 (invoicing) done: items, the invoice API (drafts with GST, issue with consecutive numbers, void), GST rules (no GST without a GSTIN, GSTIN must match its state), the invoice screens (list, draft editor with live totals, issue, void) and PDF download (amount in words, Indian ₹ grouping). Phase 6 (payments and expenses) done: payments received (one payment split across invoices, balances and statuses kept in step, delete to undo) and expenses (categories, GST worked out by the backend, only GST-registered vendors charge it). Phase 7a (authentication) done: sign-up and login, short-lived JWT access tokens with rotating refresh tokens, and every API call limited to the logged-in user's organization. Phase 7b (team members and roles) is next. Details in [docs/progress.md](docs/progress.md).

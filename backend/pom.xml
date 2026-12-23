@@ -58,6 +58,17 @@
 			<scope>runtime</scope>
 		</dependency>
 
+		<!-- Security: Spring Security, plus its JWT support (signing and checking access tokens
+		     with Nimbus JOSE + JWT, which this starter brings). -->
+		<dependency>
+			<groupId>org.springframework.boot</groupId>
+			<artifactId>spring-boot-starter-security</artifactId>
+		</dependency>
+		<dependency>
+			<groupId>org.springframework.boot</groupId>
+			<artifactId>spring-boot-starter-oauth2-resource-server</artifactId>
+		</dependency>
+
 		<!-- PDF generation (invoices). 3.0.x is the newest line built for Java 21 (4.x needs Java 25).
 		     Licence: LGPL 2.1 / MPL 2.0, fine to use as an unmodified library. -->
 		<dependency>
@@ -90,6 +101,11 @@
 		<dependency>
 			<groupId>org.springframework.boot</groupId>
 			<artifactId>spring-boot-starter-flyway-test</artifactId>
+			<scope>test</scope>
+		</dependency>
+		<dependency>
+			<groupId>org.springframework.boot</groupId>
+			<artifactId>spring-boot-starter-security-test</artifactId>
 			<scope>test</scope>
 		</dependency>
 	</dependencies>

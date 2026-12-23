@@ -9,8 +9,8 @@ Last updated: 2026-12-16 (end of Phase 1)
 | Server | PostgreSQL 18, local Windows service, port 5432 |
 | Database | `fin_books` (UTF8), owned by `finbooks_app` |
 | App login | `finbooks_app` (not a superuser) |
-| Tables | `organizations`, `customers`, `vendors`, `items`, `invoices`, `invoice_items`, `invoice_number_sequences`, `payments`, `payment_allocations`, `expense_categories`, `expenses`, plus `flyway_schema_history` (Flyway's own) |
-| Migrations | V1 to V11 in `backend/src/main/resources/db/migration/` (latest: `V11__create_expenses.sql`) |
+| Tables | `organizations`, `customers`, `vendors`, `items`, `invoices`, `invoice_items`, `invoice_number_sequences`, `payments`, `payment_allocations`, `expense_categories`, `expenses`, `users`, `organization_members`, `refresh_tokens`, plus `flyway_schema_history` (Flyway's own) |
+| Migrations | V1 to V12 in `backend/src/main/resources/db/migration/` (latest: `V12__create_users.sql`) |
 
 Setup script: [setup/create-database.sql](setup/create-database.sql).
 
@@ -61,7 +61,7 @@ The business using Fin_Books. Every business table will reference it.
 | `created_at` | `TIMESTAMPTZ` | `NOT NULL DEFAULT now()` | |
 | `updated_at` | `TIMESTAMPTZ` | `NOT NULL DEFAULT now()` | set by the entity on every profile update |
 
-Seed (V2): `Demo Company`, state `29`, `INR`, id 1. `finbooks.default-organization-id=1` points the app at it until login exists.
+Seed (V2): `Demo Company`, state `29`, `INR`, id 1. Since Phase 7 nobody belongs to it by default; [setup/join-demo-company.sql](setup/join-demo-company.sql) (dev only) moves your own account into it.
 
 No foreign keys or extra indexes yet: the primary key and the unique GSTIN constraint each create an index automatically.
 
@@ -273,6 +273,25 @@ GST rule (service): only a vendor with a GSTIN charges GST. Vendor in the organi
 
 Left out: vendor bills, receipt uploads, expenses billed on to customers, recurring expenses, tax-inclusive amounts, input tax credit report (Phase 8).
 
+### users, organization_members and refresh_tokens (V12)
+
+`users`: a person who can log in, not tied to one organization. Plural because `USER` is reserved in PostgreSQL.
+
+| Column | Type | Notes |
+|---|---|---|
+| id | BIGINT identity | PK |
+| email | VARCHAR(254) | unique; stored trimmed and lower case (`ck_users_email_normalized`) |
+| password_hash | VARCHAR(100) | `{bcrypt}$2a$10$...`, never the password |
+| full_name | VARCHAR(100) | not blank |
+| active | BOOLEAN | inactive users cannot log in or refresh |
+| failed_login_count | SMALLINT | wrong passwords in a row; 5 → `locked_until` = now + 15 min |
+| locked_until | TIMESTAMPTZ | null = not locked |
+| last_login_at, created_at, updated_at | TIMESTAMPTZ | |
+
+`organization_members`: (organization_id, user_id) unique, `role` in ADMIN / ACCOUNTANT / VIEWER. Organization FK RESTRICT (an organization with members is not deleted by accident), user FK CASCADE. Index on `user_id` for login.
+
+`refresh_tokens`: `user_id` (CASCADE), `organization_id` (CASCADE), `token_hash` CHAR(64) unique (SHA-256 hex, checked by `ck_refresh_tokens_token_hash_format`), `created_at`, `expires_at` (after `created_at`), `revoked_at`. Indexes on `user_id` (revoke all of a user's sessions) and `organization_id`. Old rows are not cleaned up yet.
+
 ## 5. Planned tables by phase
 
 | Phase | Tables |
@@ -280,7 +299,7 @@ Left out: vendor bills, receipt uploads, expenses billed on to customers, recurr
 | 3 | `organizations` ✅, `customers` ✅, `vendors` ✅ |
 | 5 | `items` ✅, `invoices` ✅, `invoice_items` ✅, `invoice_number_sequences` ✅ |
 | 6 | `payments` ✅, `payment_allocations` ✅, `expenses` ✅, `expense_categories` ✅ |
-| 7 | `users`, roles / memberships |
+| 7 | `users` ✅, `organization_members` ✅, `refresh_tokens` ✅; invitations (7b) |
 | 9 | `accounts` (chart of accounts), `journal_entries`, `journal_lines` |
 
 Each table will be designed here (columns, keys, constraints, indexes, cascade rules) before its entity is written.

@@ -64,7 +64,7 @@ class PaymentServiceTest {
     @BeforeEach
     void setUp() {
         paymentService = new PaymentService(paymentRepository, invoiceService, customerService,
-                organizationService, new CurrentOrganizationProvider(ORG_ID));
+                organizationService, () -> ORG_ID);
         organization = new Organization("Demo Company", null, "29", "INR");
         acme = new Customer(organization);
         acme.setDisplayName("Acme Private Limited");

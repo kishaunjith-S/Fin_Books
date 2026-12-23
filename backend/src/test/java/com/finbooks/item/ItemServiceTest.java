@@ -45,7 +45,7 @@ class ItemServiceTest {
 
     @BeforeEach
     void setUp() {
-        itemService = new ItemService(itemRepository, organizationService, new CurrentOrganizationProvider(ORG_ID));
+        itemService = new ItemService(itemRepository, organizationService, () -> ORG_ID);
         organization = new Organization("Demo Company", null, "29", "INR");
     }
 

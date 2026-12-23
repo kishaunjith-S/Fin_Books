@@ -37,7 +37,7 @@ class OrganizationServiceTest {
     @BeforeEach
     void setUp() {
         // Plain constructor calls: constructor injection makes the service easy to build in tests.
-        CurrentOrganizationProvider currentOrganization = new CurrentOrganizationProvider(ORG_ID);
+        CurrentOrganizationProvider currentOrganization = () -> ORG_ID;
         organizationService = new OrganizationService(organizationRepository, currentOrganization);
         organization = new Organization("Demo Company", null, "29", "INR");
     }

@@ -79,7 +79,7 @@ class InvoiceServiceTest {
     @BeforeEach
     void setUp() {
         invoiceService = new InvoiceService(invoiceRepository, numberGenerator, customerService, itemService,
-                organizationService, new CurrentOrganizationProvider(ORG_ID), pdfRenderer);
+                organizationService, () -> ORG_ID, pdfRenderer);
         organization = new Organization("Demo Company", null, "29", "INR");
 
         acme = new Customer(organization);

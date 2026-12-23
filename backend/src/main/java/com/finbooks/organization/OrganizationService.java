@@ -45,6 +45,19 @@ public class OrganizationService {
     }
 
     /**
+     * For sign-up: a new organization (currency INR), before anyone is logged in to it.
+     * Backend-internal: the auth module calls it and links the new user to it.
+     */
+    @Transactional
+    public Organization createOrganization(String name, String gstin, String stateCode) {
+        String normalizedGstin = normalizeGstin(gstin);
+        if (normalizedGstin != null && organizationRepository.existsByGstin(normalizedGstin)) {
+            throw new ConflictException("Another organization is already registered with GSTIN " + normalizedGstin);
+        }
+        return organizationRepository.save(new Organization(name.trim(), normalizedGstin, stateCode, "INR"));
+    }
+
+    /**
      * For other modules that need to link a new record to the current organization
      * (e.g. a new Customer). Returns a lazy reference: Hibernate only needs the id to
      * fill organization_id, so no SELECT is run. Backend-internal: never returned by

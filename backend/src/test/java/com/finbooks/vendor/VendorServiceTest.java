@@ -44,7 +44,7 @@ class VendorServiceTest {
 
     @BeforeEach
     void setUp() {
-        vendorService = new VendorService(vendorRepository, organizationService, new CurrentOrganizationProvider(ORG_ID));
+        vendorService = new VendorService(vendorRepository, organizationService, () -> ORG_ID);
         organization = new Organization("Demo Company", null, "29", "INR");
     }
 

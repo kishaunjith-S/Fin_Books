@@ -45,7 +45,7 @@ class CustomerServiceTest {
     @BeforeEach
     void setUp() {
         customerService = new CustomerService(
-                customerRepository, organizationService, new CurrentOrganizationProvider(ORG_ID));
+                customerRepository, organizationService, () -> ORG_ID);
         organization = new Organization("Demo Company", null, "29", "INR");
     }
 

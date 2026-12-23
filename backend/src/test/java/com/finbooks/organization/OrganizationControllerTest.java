@@ -10,6 +10,7 @@ import java.time.Instant;
 
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
@@ -22,6 +23,8 @@ import org.springframework.test.web.servlet.assertj.MvcTestResult;
  * The service is replaced by a mock, so no business logic or database runs here.
  */
 @WebMvcTest(OrganizationController.class)
+// Web layer only: security filters are left out here and tested with the whole app in security/.
+@AutoConfigureMockMvc(addFilters = false)
 class OrganizationControllerTest {
 
     @Autowired

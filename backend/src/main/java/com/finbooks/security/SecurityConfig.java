@@ -1,0 +1,170 @@
+package com.finbooks.security;
+
+import java.nio.charset.StandardCharsets;
+import java.time.Clock;
+import java.util.Base64;
+import java.util.Objects;
+
+import javax.crypto.SecretKey;
+import javax.crypto.spec.SecretKeySpec;
+
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.context.annotation.Bean;
+import org.springframework.context.annotation.Configuration;
+import org.springframework.http.HttpStatus;
+import org.springframework.security.config.annotation.web.builders.HttpSecurity;
+import org.springframework.security.config.annotation.web.configurers.AbstractHttpConfigurer;
+import org.springframework.security.config.http.SessionCreationPolicy;
+import org.springframework.security.crypto.factory.PasswordEncoderFactories;
+import org.springframework.security.crypto.password.PasswordEncoder;
+import org.springframework.security.oauth2.core.DelegatingOAuth2TokenValidator;
+import org.springframework.security.oauth2.jose.jws.MacAlgorithm;
+import org.springframework.security.oauth2.jwt.JwtClaimValidator;
+import org.springframework.security.oauth2.jwt.JwtDecoder;
+import org.springframework.security.oauth2.jwt.JwtEncoder;
+import org.springframework.security.oauth2.jwt.JwtValidators;
+import org.springframework.security.oauth2.jwt.NimbusJwtDecoder;
+import org.springframework.security.oauth2.jwt.NimbusJwtEncoder;
+import org.springframework.security.oauth2.server.resource.authentication.JwtAuthenticationConverter;
+import org.springframework.security.oauth2.server.resource.authentication.JwtGrantedAuthoritiesConverter;
+import org.springframework.security.web.AuthenticationEntryPoint;
+import org.springframework.security.web.SecurityFilterChain;
+import org.springframework.security.web.access.AccessDeniedHandler;
+
+import com.nimbusds.jose.jwk.source.ImmutableSecret;
+
+import jakarta.servlet.http.HttpServletResponse;
+
+/**
+ * Who may call what, and how access tokens are made and checked.
+ *
+ * Every request passes through Spring Security's filter chain before reaching a controller.
+ * BearerTokenAuthenticationFilter reads "Authorization: Bearer <token>", checks the signature
+ * and expiry (JwtDecoder below), and puts the user in the SecurityContext for this request.
+ * Without a valid token, any /api/** URL except the public ones below answers 401.
+ */
+@Configuration
+public class SecurityConfig {
+
+    static final String ISSUER = "fin-books";
+    private static final int MIN_SECRET_BYTES = 32;   // HS256 needs a key of at least 256 bits
+
+    /** URLs anyone may call: they are how you get a token in the first place. */
+    private static final String[] PUBLIC_URLS = {
+        "/api/health", "/api/auth/signup", "/api/auth/login", "/api/auth/refresh", "/api/auth/logout", "/error",
+    };
+
+    @Bean
+    SecurityFilterChain apiSecurity(HttpSecurity http, JwtAuthenticationConverter jwtAuthenticationConverter)
+            throws Exception {
+        http
+                .authorizeHttpRequests(auth -> auth
+                        .requestMatchers(PUBLIC_URLS).permitAll()
+                        .requestMatchers("/api/**").authenticated()
+                        .anyRequest().denyAll())
+                // No server-side session: each request proves itself with its token.
+                .sessionManagement(session -> session.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
+                // CSRF tricks a browser into sending its cookies to another site's form. The API
+                // is authorised by the Authorization header, which a browser never adds on its own.
+                // The one cookie (the refresh token) is SameSite=Strict and only sent to
+                // /api/auth, so a request started by another site never carries it.
+                .csrf(AbstractHttpConfigurer::disable)
+                .oauth2ResourceServer(oauth -> oauth
+                        .jwt(jwt -> jwt.jwtAuthenticationConverter(jwtAuthenticationConverter))
+                        .authenticationEntryPoint(unauthorized())
+                        .accessDeniedHandler(forbidden()))
+                .exceptionHandling(errors -> errors
+                        .authenticationEntryPoint(unauthorized())
+                        .accessDeniedHandler(forbidden()));
+        return http.build();
+    }
+
+    /** The signing key, from finbooks.jwt.secret (JWT_SECRET). The app refuses to start without one. */
+    @Bean
+    SecretKey jwtSigningKey(@Value("${finbooks.jwt.secret}") String secret) {
+        if (secret == null || secret.isBlank() || secret.equals("change-me")) {
+            throw new IllegalStateException(
+                    "JWT_SECRET is not set. Add a random Base64 value to backend/.env (see README: Running the backend).");
+        }
+        byte[] bytes;
+        try {
+            bytes = Base64.getDecoder().decode(secret.trim());
+        } catch (IllegalArgumentException e) {
+            bytes = secret.trim().getBytes(StandardCharsets.UTF_8);
+        }
+        if (bytes.length < MIN_SECRET_BYTES) {
+            throw new IllegalStateException("JWT_SECRET is too short: it must hold at least 32 random bytes.");
+        }
+        return new SecretKeySpec(bytes, "HmacSHA256");
+    }
+
+    @Bean
+    JwtEncoder jwtEncoder(SecretKey jwtSigningKey) {
+        return new NimbusJwtEncoder(new ImmutableSecret<>(jwtSigningKey));
+    }
+
+    /**
+     * Accepts a token only if: signed with our key (HS256), not expired, issued by us, and
+     * naming an organization. Anything else (tampered, foreign, expired) is a 401.
+     */
+    @Bean
+    JwtDecoder jwtDecoder(SecretKey jwtSigningKey) {
+        NimbusJwtDecoder decoder = NimbusJwtDecoder.withSecretKey(jwtSigningKey)
+                .macAlgorithm(MacAlgorithm.HS256)
+                .build();
+        decoder.setJwtValidator(new DelegatingOAuth2TokenValidator<>(
+                JwtValidators.createDefaultWithIssuer(ISSUER),
+                new JwtClaimValidator<Object>(TokenService.ORGANIZATION_CLAIM, Objects::nonNull)));
+        return decoder;
+    }
+
+    /** The token's "role" claim (ADMIN, ...) becomes the authority ROLE_ADMIN, for role checks in Phase 7b. */
+    @Bean
+    JwtAuthenticationConverter jwtAuthenticationConverter() {
+        JwtGrantedAuthoritiesConverter roles = new JwtGrantedAuthoritiesConverter();
+        roles.setAuthoritiesClaimName(TokenService.ROLE_CLAIM);
+        roles.setAuthorityPrefix("ROLE_");
+        JwtAuthenticationConverter converter = new JwtAuthenticationConverter();
+        converter.setJwtGrantedAuthoritiesConverter(roles);
+        return converter;
+    }
+
+    /**
+     * Hashes passwords. "Delegating": hashes are stored as "{bcrypt}$2a$10$...", so a stronger
+     * algorithm can be added later while old hashes keep working.
+     */
+    @Bean
+    PasswordEncoder passwordEncoder() {
+        return PasswordEncoderFactories.createDelegatingPasswordEncoder();
+    }
+
+    /** The time source; tests pass a fixed clock instead. */
+    @Bean
+    Clock clock() {
+        return Clock.systemUTC();
+    }
+
+    // --- errors in the same Problem Details shape as every other error ---
+
+    private static AuthenticationEntryPoint unauthorized() {
+        return (request, response, exception) -> {
+            response.setHeader("WWW-Authenticate", "Bearer");
+            writeProblem(response, HttpStatus.UNAUTHORIZED, "Unauthorized", "Log in to continue.");
+        };
+    }
+
+    private static AccessDeniedHandler forbidden() {
+        return (request, response, exception) ->
+                writeProblem(response, HttpStatus.FORBIDDEN, "Forbidden", "You do not have permission to do this.");
+    }
+
+    /** Fixed texts only (nothing from the request), so plain string building is safe here. */
+    private static void writeProblem(HttpServletResponse response, HttpStatus status, String title, String detail)
+            throws java.io.IOException {
+        response.setStatus(status.value());
+        response.setContentType("application/problem+json");
+        response.setCharacterEncoding(StandardCharsets.UTF_8.name());
+        response.getWriter().write("{\"title\":\"" + title + "\",\"status\":" + status.value()
+                + ",\"detail\":\"" + detail + "\"}");
+    }
+}

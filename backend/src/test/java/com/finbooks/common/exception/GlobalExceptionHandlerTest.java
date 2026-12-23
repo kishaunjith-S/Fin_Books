@@ -4,6 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
 import org.springframework.context.annotation.Import;
 import org.springframework.http.HttpStatus;
@@ -27,6 +28,8 @@ import jakarta.validation.constraints.NotBlank;
  * exists only in this test throws each kind of error on purpose.
  */
 @WebMvcTest(controllers = GlobalExceptionHandlerTest.ErrorTriggerController.class)
+// Web layer only: security filters are left out here and tested with the whole app in security/.
+@AutoConfigureMockMvc(addFilters = false)
 @Import(GlobalExceptionHandlerTest.ErrorTriggerController.class)
 class GlobalExceptionHandlerTest {
 

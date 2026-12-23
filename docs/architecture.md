@@ -34,9 +34,9 @@ backend/src/main/java/com/finbooks/
 │   ├── exception/             GlobalExceptionHandler + shared exceptions   ✅ built
 │   ├── payment/               PaymentMode (payments received and expenses) ✅ built
 │   └── response/              PageResponse (JSON shape of every paged list) ✅ built
-├── security/                  JWT, Spring Security               Phase 7
+├── security/                  Spring Security config, JWT, /api/auth (sign-up, login, refresh, logout, me) ✅ built
 ├── organization/              tenants: GET/PUT /api/organization  ✅ built
-├── user/
+├── user/                      users, organization memberships, roles ✅ built
 ├── customer/                  CRUD, search, filters, paging         ✅ built
 ├── vendor/                    CRUD, search, paging                  ✅ built
 ├── item/                      goods/services, HSN/SAC, price, GST rate ✅ built
@@ -68,8 +68,8 @@ DTO          request/response shapes (records), the API contract
 ## 3. Request lifecycle
 
 ```
-React → axios GET /api/... → Vite dev proxy (:5173) → Tomcat (:8080)
-      → DispatcherServlet → Controller → Service → Repository → Hibernate → JDBC → PostgreSQL
+React → axios GET /api/... (Authorization: Bearer ...) → Vite dev proxy (:5173) → Tomcat (:8080)
+      → Spring Security filter chain (checks the token) → DispatcherServlet → Controller → Service → Repository → Hibernate → JDBC → PostgreSQL
       ← entity → DTO → Jackson JSON ← HTTP status + body
 ```
 
@@ -92,13 +92,18 @@ The browser is untrusted: anything the frontend checks, the backend checks again
 
 ## 5. Multi-tenancy (organizations)
 
-Every business table gets an `organization_id` from Phase 3 onwards ([ADR 003](decisions/003-organization-id-from-phase-3.md)). Services ask `organization/CurrentOrganizationProvider` which organization the request is for. Today it returns `finbooks.default-organization-id` (the seeded organization, id 1). In Phase 7 it reads the logged-in user's JWT instead; no other class changes. The organization is never taken from the request body or URL.
+Every business table gets an `organization_id` from Phase 3 onwards ([ADR 003](decisions/003-organization-id-from-phase-3.md)). Services ask `organization/CurrentOrganizationProvider` which organization the request is for. It is an interface; `security/TokenOrganizationProvider` answers with the `org` claim of the logged-in user's access token, which Spring Security has already checked (signature, expiry) before the request reaches a controller. The organization is never taken from the request body or URL. Unit tests pass a lambda: `() -> ORG_ID`.
+
+## 5a. Authentication
+
+See [ADR 008](decisions/008-jwt-access-and-refresh-tokens.md). A login returns a 15-minute JWT access token in the body and a 14-day refresh token in an httpOnly cookie limited to `/api/auth`. Spring Security's `BearerTokenAuthenticationFilter` checks the token on every `/api/**` request; only `/api/health` and `/api/auth/signup|login|refresh|logout` are public. Missing or bad tokens get a 401 Problem Details body from `SecurityConfig`.
 
 ## 6. Configuration and secrets
 
 - `backend/src/main/resources/application.properties` holds settings, with placeholders like `${DB_PASSWORD}`.
 - Real values live in `backend/.env` (git-ignored), imported through `spring.config.import=optional:file:.env[.properties]`. The app must be started from `backend/` for this relative path to resolve.
 - `backend/.env.example` lists every key with fake values and is committed.
+- `JWT_SECRET` (signs access tokens) is a secret like the DB password: each developer generates their own; the app refuses to start without one.
 - The app connects as `finbooks_app`, a non-superuser role that owns only the `fin_books` database.
 
 ## 7. Database schema management
@@ -109,11 +114,13 @@ Flyway owns the schema: every change is a versioned SQL file in `backend/src/mai
 
 ```
 frontend/src/
-├── main.jsx                  mounts <App/> inside <BrowserRouter>
-├── App.jsx                   route table: URL → page
+├── main.jsx                  mounts <App/> inside <BrowserRouter> and <AuthProvider>
+├── App.jsx                   route table: URL → page (/login, /signup public; the rest inside <RequireAuth>)
+├── auth/                     AuthProvider (login state, refresh on page load), authContext.js (useAuth), RequireAuth (route guard)
 ├── index.css                 Tailwind import + @theme colour tokens
 ├── api/
-│   ├── client.js             shared Axios instance (baseURL /api); JWT interceptor goes here in Phase 7
+│   ├── client.js             shared Axios instance (baseURL /api); access token in memory, Bearer header, on 401 one shared refresh then retry
+│   ├── auth.js               signup, login, refresh, logout
 │   ├── errors.js             Problem Details → message for the user
 │   ├── customers.js          one file of API functions per backend module
 │   ├── vendors.js

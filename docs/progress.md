@@ -14,7 +14,9 @@ Last updated: 2026-12-23
 | Done in Phase 5 | Items (table, API, screens); invoice tables (V6) and draft invoices API with server-side GST; invoice numbering (V7): issue and void; GST rules (V8); invoice screens (list, draft editor with live totals, issued view with void and print); invoice PDF download (V9 seller name) |
 | Phase 6 | **Payments and expenses, complete** |
 | Done in Phase 6 | Payments received (V10): one payment split across a customer's invoices, invoice status and balance kept in step, delete to undo; expenses (V11) with categories and GST worked out by the backend |
-| Exact next step | To be confirmed: start Phase 7 (authentication and security) |
+| Phase 7 | **Authentication and security, part 7a complete** |
+| Done in Phase 7 | 7a: users, organization memberships and refresh tokens (V12); sign-up creates an organization and its admin; login with lockout; JWT access tokens and rotating refresh tokens; every API call needs a token and works only on the token's organization; login and sign-up screens |
+| Exact next step | To be confirmed: Phase 7b (team members, role checks) |
 
 ## Roadmap
 
@@ -26,7 +28,7 @@ Last updated: 2026-12-23
 | 4 | Frontend foundation (routing, layout, Tailwind, customer/vendor screens) | ✅ Complete |
 | 5 | Invoicing (items, GST, numbering, PDF) | ✅ Complete |
 | 6 | Payments and expenses | ✅ Complete |
-| 7 | Authentication and security (JWT, roles, organization isolation) | Not started |
+| 7 | Authentication and security (JWT, roles, organization isolation) | 🟡 7a complete (login, tokens, isolation); 7b (team members, roles) next |
 | 8 | Dashboard and reports | Not started |
 | 9 | Advanced accounting (double entry, ledger, trial balance) | Not started |
 | 10 | Production readiness (Docker, deployment, performance) | Not started |
@@ -85,7 +87,13 @@ Last updated: 2026-12-23
 | Task | Verified by | Commit |
 |---|---|---|
 | Payments received (V10): `payments` + `payment_allocations` tables, `invoices.amount_paid` with checks tying it to the status; `payment` module (`/api/payments`: list, get, record, delete, `for-invoice/{id}`; no editing); `InvoiceService.receivePayment` / `reversePayment` (`MANDATORY` transaction, invoices locked in id order, same customer only, no overpaying, ISSUED ⇄ PARTIALLY_PAID ⇄ PAID); an invoice with payments cannot be voided; invoice list `unpaid` filter; balance due in the invoice API and PDF. Screens: payments list, record form (customer → unpaid invoices oldest first, "Apply oldest first", amount left to apply, worked out in paise), payment view with Delete; invoice view gains Record payment, Payments received and the balance; invoice list gains Balance due | 6 invoice service + 7 payment service + 6 controller + 8 repository tests; `PaymentConcurrencyTest` (8 payments of 300 at once on an invoice of 1000 → 3 recorded, 5 refused, amount paid = sum of shares; payments listing the same two invoices in opposite orders do not deadlock), checked to fail without the lock (8 recorded); 1 renderer test; 5 form-logic + 4 form + 1 view + 1 invoice page frontend tests (oldest-first without the balance cap was checked to fail 3 of them); browser: ₹1,20,000 split across INV-000004 and INV-000001, statuses Paid / Partially paid with ₹10,095 due, PDF shows the balance, overpay / duplicate share / void a paid invoice refused (409 / 400 / 409), deleting put both back to Issued | `be63349` |
-| Expenses (V11): `expense_categories` (9 defaults per organization, unique name ignoring case) and `expenses` (category, optional vendor, amount before tax, CGST + SGST or IGST, total, mode, checks that the total adds up and that there is no GST without a vendor). `GstCalculator` moved to a shared `tax` package and `PaymentMode` to `common.payment`. API `/api/expenses` (list with search, category, vendor and date filters; get, create, update, delete; `POST /preview` for the tax) and `/api/expense-categories` (list, add, rename, activate/deactivate, delete only if unused → 409). Only a vendor with a GSTIN charges GST (rate stored as 0 otherwise); an inactive category or vendor can stay on an expense but not be newly chosen. Screens: expense list (filters in the URL, GST column), expense form (rate turned off without a GSTIN vendor, live tax from the preview), categories page; `RecordFormLayout` gains `hasStatus` | 12 service + 5 category service + 6 controller + 8 repository tests; removing the GSTIN rule was checked to fail its test; 5 form-logic + 4 form + 2 categories page frontend tests (letting any vendor charge GST was checked to fail 2); browser: Karnataka vendor → CGST + SGST ₹4,500 each on ₹50,000, Maharashtra vendor → IGST ₹9,000, saved and listed; API: no vendor at 18% stored as 0% (₹450), future date → 400, deleting a used category → 409, date filter; taxi expense edited to ₹520 and deleted | (this commit) |
+| Expenses (V11): `expense_categories` (9 defaults per organization, unique name ignoring case) and `expenses` (category, optional vendor, amount before tax, CGST + SGST or IGST, total, mode, checks that the total adds up and that there is no GST without a vendor). `GstCalculator` moved to a shared `tax` package and `PaymentMode` to `common.payment`. API `/api/expenses` (list with search, category, vendor and date filters; get, create, update, delete; `POST /preview` for the tax) and `/api/expense-categories` (list, add, rename, activate/deactivate, delete only if unused → 409). Only a vendor with a GSTIN charges GST (rate stored as 0 otherwise); an inactive category or vendor can stay on an expense but not be newly chosen. Screens: expense list (filters in the URL, GST column), expense form (rate turned off without a GSTIN vendor, live tax from the preview), categories page; `RecordFormLayout` gains `hasStatus` | 12 service + 5 category service + 6 controller + 8 repository tests; removing the GSTIN rule was checked to fail its test; 5 form-logic + 4 form + 2 categories page frontend tests (letting any vendor charge GST was checked to fail 2); browser: Karnataka vendor → CGST + SGST ₹4,500 each on ₹50,000, Maharashtra vendor → IGST ₹9,000, saved and listed; API: no vendor at 18% stored as 0% (₹450), future date → 400, deleting a used category → 409, date filter; taxi expense edited to ₹520 and deleted | `75b93e0` |
+
+## Phase 7: completed tasks
+
+| Task | Verified by | Commit |
+|---|---|---|
+| 7a, logins and tokens ([ADR 008](decisions/008-jwt-access-and-refresh-tokens.md)): V12 `users`, `organization_members` (ADMIN / ACCOUNTANT / VIEWER), `refresh_tokens` (SHA-256 hashes only). `/api/auth`: `signup` (new organization + its ADMIN + the 9 default expense categories), `login` (bcrypt, same answer for unknown email and wrong password, 5 failures lock for 15 minutes), `refresh` (rotates; a reused token ends every session), `logout`, `me`. Spring Security: every `/api/**` URL except health and these needs a valid token (401 Problem Details otherwise), stateless, HS256 key from `JWT_SECRET`. `CurrentOrganizationProvider` is now an interface read from the token's `org` claim; `finbooks.default-organization-id` removed. Frontend: login and sign-up pages, `AuthProvider` (refresh on page load), Axios interceptor (Bearer header; on 401 refresh once and retry, one shared refresh), `RequireAuth` route guard, top bar with organization, name and Log out. Dev script `docs/setup/join-demo-company.sql`. CI gets a throwaway `JWT_SECRET` | `AuthFlowTest` 10 (removing reuse detection, reading a fixed organization id, and raising the lockout limit were each checked to fail their test); the 8 web-layer test classes now leave the security filters out; 5 API client + 5 sign-up logic + 5 login/guard + 2 provider frontend tests (refreshing per request instead of sharing was checked to fail); live: no token → 401, sign-up → 201 ADMIN with 9 categories, refresh → 200, wrong password → generic 401, login → 200, logout → 204 (throwaway account, deleted after); browser: signed-out visit to /invoices goes to /login, empty login form shows field errors, sign-up page renders | (this commit) |
 
 ## Dependencies introduced
 
@@ -98,6 +106,8 @@ Last updated: 2026-12-23
 | backend | spring-boot-starter-flyway + flyway-database-postgresql | schema migrations |
 | backend | postgresql (runtime) | JDBC driver |
 | backend | openpdf 3.0.8 (LGPL 2.1 / MPL 2.0) | invoice PDFs; 3.0.x is the newest line for Java 21 (4.x needs Java 25) |
+| backend | spring-boot-starter-security, spring-boot-starter-oauth2-resource-server (Spring Security 7.2, Nimbus JOSE + JWT 10.9) | logins, JWT signing and checking, bcrypt |
+| backend | spring-boot-starter-security-test (test) | security test support |
 | backend | Noto Sans font files (SIL Open Font License, `resources/fonts/OFL.txt`) | embedded in PDFs so ₹ can be drawn |
 | frontend | react, react-dom | UI library |
 | frontend | vite, @vitejs/plugin-react | dev server and build |
@@ -122,7 +132,12 @@ Last updated: 2026-12-23
 | The record-payment form lists only the first 100 customers and unpaid invoices; the expense form only the first 100 vendors | Searchable picker, as for invoices |
 | Expense amounts are typed before tax; a receipt total that includes GST must be worked back by hand | Add an "amount includes tax" option |
 | No receipt attachments on expenses | Needs file storage (Phase 10) |
-| New organizations (sign-up, Phase 7) get no expense categories: V11 seeded only the existing ones | Create the default list when an organization is created |
+| An access token stays valid for up to 15 minutes after logout (it cannot be revoked; the refresh token is) | Accepted ([ADR 008](decisions/008-jwt-access-and-refresh-tokens.md)) |
+| Two tabs refreshing at the very same moment look like a reused token and log the user out | Accepted as rare; add a few seconds' grace for a just-replaced token if it shows up |
+| A user in several organizations always lands in the first; no organization switcher | Phase 7b or later |
+| No password reset, email verification or change-password screen | Needs email sending (Phase 10) |
+| Roles are in the token but not enforced: a VIEWER could change records | Phase 7b |
+| No rate limit on login beyond the per-account lockout (one IP can try many emails) | Rate limiting in Phase 10 |
 | Mockito "self-attaching" warning when running tests | Configure Mockito as a Java agent when Mockito tests are added |
 | Customer pages have no tests of their own | They use the same hooks and components as the vendor pages, which are tested; add customer-specific tests if their behaviour diverges |
 | No CORS configuration (dev proxy only) | Needed only if frontend and backend are deployed on different domains |
@@ -149,5 +164,6 @@ GitHub Actions ([.github/workflows/ci.yml](../.github/workflows/ci.yml)) runs th
 | Backend | `AmountInWordsTest`, `IndianRupeesTest`, `InvoicePdfRendererTest` (plain unit tests; the renderer test reads real PDFs back) | ✅ 16 + 9 + 7 passing |
 | Backend | `PaymentServiceTest`, `PaymentControllerTest`, `PaymentRepositoryTest`, `PaymentConcurrencyTest` | ✅ 7 + 6 + 8 + 2 passing |
 | Backend | `ExpenseServiceTest`, `ExpenseCategoryServiceTest`, `ExpenseControllerTest`, `ExpenseRepositoryTest` | ✅ 12 + 5 + 6 + 8 passing |
-| **Backend total** | | **✅ 248/248** |
-| Frontend | validation, Pagination, vendor list/form, item form logic, item list/form, invoice form logic, invoice list, invoice editor and view, PDF download, payment form logic, record payment, payment view, expense form logic, expense form, expense categories (`npm test`) | ✅ 77/77 passing |
+| Backend | `AuthFlowTest` (`@SpringBootTest` with the real security filters: no/expired/tampered/foreign token → 401, cross-organization isolation, lockout, refresh rotation and reuse, logout, sign-up rules; own organizations, cleans up) | ✅ 10/10 passing |
+| **Backend total** | | **✅ 258/258** |
+| Frontend | validation, Pagination, vendor list/form, item form logic, item list/form, invoice form logic, invoice list, invoice editor and view, PDF download, payment form logic, record payment, payment view, expense form logic, expense form, expense categories, API client token refresh, sign-up form logic, login and route guard, auth provider (`npm test`) | ✅ 94/94 passing |

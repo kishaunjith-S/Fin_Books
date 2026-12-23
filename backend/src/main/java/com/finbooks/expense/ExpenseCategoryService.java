@@ -8,6 +8,7 @@ import org.springframework.transaction.annotation.Transactional;
 import com.finbooks.common.exception.ConflictException;
 import com.finbooks.common.exception.ResourceNotFoundException;
 import com.finbooks.organization.CurrentOrganizationProvider;
+import com.finbooks.organization.Organization;
 import com.finbooks.organization.OrganizationService;
 
 /**
@@ -16,6 +17,10 @@ import com.finbooks.organization.OrganizationService;
  */
 @Service
 public class ExpenseCategoryService {
+
+    /** Every new organization starts with these (V11 gave the same list to existing ones). */
+    static final List<String> DEFAULT_CATEGORY_NAMES = List.of("Rent", "Salaries", "Travel", "Office supplies",
+            "Utilities", "Professional fees", "Marketing", "Software", "Other");
 
     private final ExpenseCategoryRepository categoryRepository;
     private final ExpenseRepository expenseRepository;
@@ -88,6 +93,14 @@ public class ExpenseCategoryService {
                     + "' has expenses, so it cannot be deleted; deactivate it instead");
         }
         categoryRepository.delete(category);
+    }
+
+    /** For sign-up: gives a brand-new organization the default categories. */
+    @Transactional
+    public void createDefaultCategories(Organization organization) {
+        categoryRepository.saveAll(DEFAULT_CATEGORY_NAMES.stream()
+                .map(name -> new ExpenseCategory(organization, name))
+                .toList());
     }
 
     /** For ExpenseService: the category entity, so an expense can link to it. */

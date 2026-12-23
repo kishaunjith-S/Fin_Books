@@ -60,7 +60,7 @@ class ExpenseServiceTest {
     @BeforeEach
     void setUp() {
         expenseService = new ExpenseService(expenseRepository, categoryService, vendorService,
-                organizationService, new CurrentOrganizationProvider(ORG_ID));
+                organizationService, () -> ORG_ID);
         organization = new Organization("Demo Company", null, "29", "INR");
         travel = category(3L, "Travel");
     }

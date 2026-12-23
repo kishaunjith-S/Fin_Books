@@ -1,27 +1,15 @@
 package com.finbooks.organization;
 
-import org.springframework.beans.factory.annotation.Value;
-import org.springframework.stereotype.Component;
-
 /**
  * Answers "which organization is this request for?"
  *
- * Today: always the default organization from application.properties.
- * Phase 7: the organization of the logged-in user, read from the JWT.
- * Every service asks this class, so only this class changes then.
- * The organization is never taken from the request body or URL.
+ * Every service asks this, and only this, so the rule lives in one place. The answer comes
+ * from the logged-in user's access token (security/TokenOrganizationProvider), never from
+ * the request body or URL. An interface, so unit tests can pass a fixed answer:
+ * {@code CurrentOrganizationProvider provider = () -> 1L;}
  */
-@Component
-public class CurrentOrganizationProvider {
+@FunctionalInterface
+public interface CurrentOrganizationProvider {
 
-    private final Long defaultOrganizationId;
-
-    public CurrentOrganizationProvider(
-            @Value("${finbooks.default-organization-id}") Long defaultOrganizationId) {
-        this.defaultOrganizationId = defaultOrganizationId;
-    }
-
-    public Long getCurrentOrganizationId() {
-        return defaultOrganizationId;
-    }
+    Long getCurrentOrganizationId();
 }

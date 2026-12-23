@@ -77,6 +77,8 @@ jobs:
           DB_NAME: fin_books
           DB_USERNAME: finbooks_app
           DB_PASSWORD: ci-only-throwaway
+          # Signs tokens only inside this throwaway test run; never used by a real server.
+          JWT_SECRET: ci-only-throwaway-jwt-secret-not-for-real-use-0123456789
         run: ./mvnw --batch-mode --no-transfer-progress test
 
       # When something fails, keep the detailed reports so they can be downloaded.
