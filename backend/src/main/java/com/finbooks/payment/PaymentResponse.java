@@ -5,6 +5,8 @@ import java.time.Instant;
 import java.time.LocalDate;
 import java.util.List;
 
+import com.finbooks.common.payment.PaymentMode;
+
 /** One payment with its split (GET /api/payments/{id}, POST /api/payments). */
 public record PaymentResponse(
         Long id,

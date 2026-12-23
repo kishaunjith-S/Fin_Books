@@ -32,6 +32,7 @@ backend/src/main/java/com/finbooks/
 ├── config/                    framework configuration            planned
 ├── common/
 │   ├── exception/             GlobalExceptionHandler + shared exceptions   ✅ built
+│   ├── payment/               PaymentMode (payments received and expenses) ✅ built
 │   └── response/              PageResponse (JSON shape of every paged list) ✅ built
 ├── security/                  JWT, Spring Security               Phase 7
 ├── organization/              tenants: GET/PUT /api/organization  ✅ built
@@ -41,7 +42,8 @@ backend/src/main/java/com/finbooks/
 ├── item/                      goods/services, HSN/SAC, price, GST rate ✅ built
 ├── invoice/                   drafts, GST rules, issue/void, PDF  ✅ API + screens + PDF (invoice/pdf: OpenPDF renderer)
 ├── payment/                   payments received, split across invoices ✅ API + screens
-├── expense/
+├── expense/                   expenses and their categories (GST via tax/)  ✅ API + screens
+├── tax/                       GstCalculator, shared by invoices and expenses ✅ built
 ├── accounting/                chart of accounts, journals        Phase 9
 └── reports/
 ```
@@ -117,7 +119,9 @@ frontend/src/
 │   ├── vendors.js
 │   ├── items.js
 │   ├── invoices.js          includes previewInvoice (totals without saving), issue/void, downloadInvoicePdf (Blob), unpaid filter
-│   └── payments.js          list, record, delete, payments of one invoice
+│   ├── payments.js          list, record, delete, payments of one invoice
+│   ├── expenses.js          CRUD + previewExpenseTax
+│   └── expenseCategories.js list, add, rename, activate/deactivate, delete
 ├── components/
 │   ├── layout/               AppLayout (frame + <Outlet/>), Sidebar
 │   ├── form/                 FormField, StateSelect, RecordFormLayout (+ FormSection)

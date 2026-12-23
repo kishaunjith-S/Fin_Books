@@ -1,4 +1,4 @@
-package com.finbooks.invoice;
+package com.finbooks.tax;
 
 import static org.assertj.core.api.Assertions.assertThat;
 

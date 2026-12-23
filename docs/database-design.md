@@ -9,8 +9,8 @@ Last updated: 2026-12-16 (end of Phase 1)
 | Server | PostgreSQL 18, local Windows service, port 5432 |
 | Database | `fin_books` (UTF8), owned by `finbooks_app` |
 | App login | `finbooks_app` (not a superuser) |
-| Tables | `organizations`, `customers`, `vendors`, `items`, `invoices`, `invoice_items`, `invoice_number_sequences`, `payments`, `payment_allocations`, plus `flyway_schema_history` (Flyway's own) |
-| Migrations | V1 to V10 in `backend/src/main/resources/db/migration/` (latest: `V10__create_payments.sql`) |
+| Tables | `organizations`, `customers`, `vendors`, `items`, `invoices`, `invoice_items`, `invoice_number_sequences`, `payments`, `payment_allocations`, `expense_categories`, `expenses`, plus `flyway_schema_history` (Flyway's own) |
+| Migrations | V1 to V11 in `backend/src/main/resources/db/migration/` (latest: `V11__create_expenses.sql`) |
 
 Setup script: [setup/create-database.sql](setup/create-database.sql).
 
@@ -243,13 +243,43 @@ Rules kept by the service: the shares add up exactly to the payment; only the pa
 
 Left out: advance payments / customer credit, TDS, refunds, receipts as PDF, bank reconciliation, journal entries (Phase 9).
 
+### expense_categories and expenses (V11)
+
+An expense is money already spent and paid (nothing is owed afterwards; vendor bills are left for later).
+
+**expense_categories**: `id`, `organization_id` (FK, RESTRICT), `name VARCHAR(60)` (not blank), `active`, `created_at`. `uq_expense_categories_organization_id_name` on `(organization_id, lower(name))`. V11 gave every existing organization Rent, Salaries, Travel, Office supplies, Utilities, Professional fees, Marketing, Software and Other. In Phase 9 each category becomes an expense account.
+
+**expenses**
+
+| Column | Type | Notes |
+|---|---|---|
+| `id` | `BIGINT` identity | |
+| `organization_id` | `BIGINT NOT NULL` | FK → organizations, RESTRICT |
+| `expense_date` | `DATE NOT NULL` | not in the future (service) |
+| `category_id` | `BIGINT NOT NULL` | FK → expense_categories, RESTRICT (a used category can only be deactivated) |
+| `vendor_id` | `BIGINT` | optional; FK → vendors, RESTRICT |
+| `description` | `VARCHAR(200)` | |
+| `amount` | `NUMERIC(15,2) NOT NULL` | before tax, `> 0` |
+| `gst_rate` | `NUMERIC(5,2) NOT NULL` | the rate actually charged (0 without a GST-registered vendor) |
+| `cgst_amount`, `sgst_amount`, `igst_amount` | `NUMERIC(15,2) NOT NULL` | worked out by `GstCalculator`, as on invoice lines |
+| `total` | `NUMERIC(15,2) NOT NULL` | amount + tax |
+| `mode` | `VARCHAR(15) NOT NULL` | same five modes as payments |
+| `reference`, `notes` | `VARCHAR(50)`, `VARCHAR(500)` | |
+| `created_at`, `updated_at` | `TIMESTAMPTZ NOT NULL` | expenses can be edited |
+
+Checks: `ck_expenses_amount_positive`, `ck_expenses_gst_rate_range`, `ck_expenses_tax_not_negative`, `ck_expenses_cgst_sgst_or_igst` (equal CGST and SGST with no IGST, or IGST only), `ck_expenses_total_adds_up`, `ck_expenses_no_gst_without_vendor`, `ck_expenses_mode`. Indexes: `(organization_id, expense_date DESC)` for the list, `category_id`, `vendor_id`.
+
+GST rule (service): only a vendor with a GSTIN charges GST. Vendor in the organization's state → CGST + SGST, otherwise IGST. Whether the vendor has a GSTIN is in another table, which a CHECK cannot read, so the database can only enforce "no vendor, no GST".
+
+Left out: vendor bills, receipt uploads, expenses billed on to customers, recurring expenses, tax-inclusive amounts, input tax credit report (Phase 8).
+
 ## 5. Planned tables by phase
 
 | Phase | Tables |
 |---|---|
 | 3 | `organizations` ✅, `customers` ✅, `vendors` ✅ |
 | 5 | `items` ✅, `invoices` ✅, `invoice_items` ✅, `invoice_number_sequences` ✅ |
-| 6 | `payments` ✅, `payment_allocations` ✅, `expenses`, `expense_categories` |
+| 6 | `payments` ✅, `payment_allocations` ✅, `expenses` ✅, `expense_categories` ✅ |
 | 7 | `users`, roles / memberships |
 | 9 | `accounts` (chart of accounts), `journal_entries`, `journal_lines` |
 

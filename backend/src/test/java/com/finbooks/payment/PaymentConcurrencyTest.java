@@ -24,6 +24,7 @@ import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 
 import com.finbooks.common.exception.ConflictException;
+import com.finbooks.common.payment.PaymentMode;
 import com.finbooks.customer.Customer;
 import com.finbooks.customer.CustomerRepository;
 import com.finbooks.customer.CustomerType;

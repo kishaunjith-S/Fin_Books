@@ -3,6 +3,8 @@ package com.finbooks.payment;
 import java.math.BigDecimal;
 import java.time.LocalDate;
 
+import com.finbooks.common.payment.PaymentMode;
+
 /** One row of the payment list (no split: see InvoiceSummaryResponse for why). */
 public record PaymentSummaryResponse(
         Long id,

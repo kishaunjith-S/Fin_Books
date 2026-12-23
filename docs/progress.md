@@ -12,9 +12,9 @@ Last updated: 2026-12-23
 | Done in Phase 4 | React Router, Tailwind CSS, app layout (sidebar + top bar), customer list screen (search, type/status filters, paging, filters in the URL), customer create/edit form (client + server validation, activate/deactivate, delete), vendor list and form screens on shared hooks, frontend tests (Vitest + React Testing Library) |
 | Phase 5 | **Invoicing, complete** |
 | Done in Phase 5 | Items (table, API, screens); invoice tables (V6) and draft invoices API with server-side GST; invoice numbering (V7): issue and void; GST rules (V8); invoice screens (list, draft editor with live totals, issued view with void and print); invoice PDF download (V9 seller name) |
-| Phase 6 | **Payments and expenses, in progress** |
-| Done in Phase 6 | Payments received (V10): one payment split across a customer's invoices, invoice status and balance kept in step, delete to undo |
-| Exact next step | To be confirmed: design expenses |
+| Phase 6 | **Payments and expenses, complete** |
+| Done in Phase 6 | Payments received (V10): one payment split across a customer's invoices, invoice status and balance kept in step, delete to undo; expenses (V11) with categories and GST worked out by the backend |
+| Exact next step | To be confirmed: start Phase 7 (authentication and security) |
 
 ## Roadmap
 
@@ -25,7 +25,7 @@ Last updated: 2026-12-23
 | 3 | Organizations, customers, vendors | ✅ Complete |
 | 4 | Frontend foundation (routing, layout, Tailwind, customer/vendor screens) | ✅ Complete |
 | 5 | Invoicing (items, GST, numbering, PDF) | ✅ Complete |
-| 6 | Payments and expenses | In progress (payments done) |
+| 6 | Payments and expenses | ✅ Complete |
 | 7 | Authentication and security (JWT, roles, organization isolation) | Not started |
 | 8 | Dashboard and reports | Not started |
 | 9 | Advanced accounting (double entry, ledger, trial balance) | Not started |
@@ -84,7 +84,8 @@ Last updated: 2026-12-23
 
 | Task | Verified by | Commit |
 |---|---|---|
-| Payments received (V10): `payments` + `payment_allocations` tables, `invoices.amount_paid` with checks tying it to the status; `payment` module (`/api/payments`: list, get, record, delete, `for-invoice/{id}`; no editing); `InvoiceService.receivePayment` / `reversePayment` (`MANDATORY` transaction, invoices locked in id order, same customer only, no overpaying, ISSUED ⇄ PARTIALLY_PAID ⇄ PAID); an invoice with payments cannot be voided; invoice list `unpaid` filter; balance due in the invoice API and PDF. Screens: payments list, record form (customer → unpaid invoices oldest first, "Apply oldest first", amount left to apply, worked out in paise), payment view with Delete; invoice view gains Record payment, Payments received and the balance; invoice list gains Balance due | 6 invoice service + 7 payment service + 6 controller + 8 repository tests; `PaymentConcurrencyTest` (8 payments of 300 at once on an invoice of 1000 → 3 recorded, 5 refused, amount paid = sum of shares; payments listing the same two invoices in opposite orders do not deadlock), checked to fail without the lock (8 recorded); 1 renderer test; 5 form-logic + 4 form + 1 view + 1 invoice page frontend tests (oldest-first without the balance cap was checked to fail 3 of them); browser: ₹1,20,000 split across INV-000004 and INV-000001, statuses Paid / Partially paid with ₹10,095 due, PDF shows the balance, overpay / duplicate share / void a paid invoice refused (409 / 400 / 409), deleting put both back to Issued | (this commit) |
+| Payments received (V10): `payments` + `payment_allocations` tables, `invoices.amount_paid` with checks tying it to the status; `payment` module (`/api/payments`: list, get, record, delete, `for-invoice/{id}`; no editing); `InvoiceService.receivePayment` / `reversePayment` (`MANDATORY` transaction, invoices locked in id order, same customer only, no overpaying, ISSUED ⇄ PARTIALLY_PAID ⇄ PAID); an invoice with payments cannot be voided; invoice list `unpaid` filter; balance due in the invoice API and PDF. Screens: payments list, record form (customer → unpaid invoices oldest first, "Apply oldest first", amount left to apply, worked out in paise), payment view with Delete; invoice view gains Record payment, Payments received and the balance; invoice list gains Balance due | 6 invoice service + 7 payment service + 6 controller + 8 repository tests; `PaymentConcurrencyTest` (8 payments of 300 at once on an invoice of 1000 → 3 recorded, 5 refused, amount paid = sum of shares; payments listing the same two invoices in opposite orders do not deadlock), checked to fail without the lock (8 recorded); 1 renderer test; 5 form-logic + 4 form + 1 view + 1 invoice page frontend tests (oldest-first without the balance cap was checked to fail 3 of them); browser: ₹1,20,000 split across INV-000004 and INV-000001, statuses Paid / Partially paid with ₹10,095 due, PDF shows the balance, overpay / duplicate share / void a paid invoice refused (409 / 400 / 409), deleting put both back to Issued | `be63349` |
+| Expenses (V11): `expense_categories` (9 defaults per organization, unique name ignoring case) and `expenses` (category, optional vendor, amount before tax, CGST + SGST or IGST, total, mode, checks that the total adds up and that there is no GST without a vendor). `GstCalculator` moved to a shared `tax` package and `PaymentMode` to `common.payment`. API `/api/expenses` (list with search, category, vendor and date filters; get, create, update, delete; `POST /preview` for the tax) and `/api/expense-categories` (list, add, rename, activate/deactivate, delete only if unused → 409). Only a vendor with a GSTIN charges GST (rate stored as 0 otherwise); an inactive category or vendor can stay on an expense but not be newly chosen. Screens: expense list (filters in the URL, GST column), expense form (rate turned off without a GSTIN vendor, live tax from the preview), categories page; `RecordFormLayout` gains `hasStatus` | 12 service + 5 category service + 6 controller + 8 repository tests; removing the GSTIN rule was checked to fail its test; 5 form-logic + 4 form + 2 categories page frontend tests (letting any vendor charge GST was checked to fail 2); browser: Karnataka vendor → CGST + SGST ₹4,500 each on ₹50,000, Maharashtra vendor → IGST ₹9,000, saved and listed; API: no vendor at 18% stored as 0% (₹450), future date → 400, deleting a used category → 409, date filter; taxi expense edited to ₹520 and deleted | (this commit) |
 
 ## Dependencies introduced
 
@@ -111,14 +112,17 @@ Last updated: 2026-12-23
 | Issue | Plan |
 |---|---|
 | `FinBooksApplicationTests` and the customer, vendor, item and invoice repository tests use the development database (PostgreSQL must be running; migrations are applied to `fin_books`). Repository tests roll back their rows, but identity ids they used are not reused | Separate `fin_books_test` database or Testcontainers |
-| Deleting an item or customer used on invoices returns the generic 409 "This change conflicts with existing data." | Give a specific message when invoices exist |
+| Deleting an item, customer or vendor used on invoices, payments or expenses returns the generic 409 "This change conflicts with existing data." | Give a specific message when invoices exist |
 | The invoice pickers list only the first 100 active customers and items | Searchable picker that asks the backend as you type |
 | The organization has no address, logo or bank details, so invoices show only its name, GSTIN and state | Add them to the organization profile, then copy them onto invoices like the name |
 | The Print button's paper layout was not checked (the PDF is the official copy) | Check, or remove Print in favour of the PDF |
 | PDFs are built on each request and not stored | Store them if invoices are emailed or archived (Phase 10) |
 | Payments cannot be edited, only deleted and recorded again | Accepted: keeps every change to an invoice's balance a whole record; revisit with an audit trail |
 | No advance payments or customer credit: every rupee must be applied to an invoice | Add unapplied amounts / credit notes later |
-| The record-payment form lists only the first 100 customers and unpaid invoices | Searchable picker, as for invoices |
+| The record-payment form lists only the first 100 customers and unpaid invoices; the expense form only the first 100 vendors | Searchable picker, as for invoices |
+| Expense amounts are typed before tax; a receipt total that includes GST must be worked back by hand | Add an "amount includes tax" option |
+| No receipt attachments on expenses | Needs file storage (Phase 10) |
+| New organizations (sign-up, Phase 7) get no expense categories: V11 seeded only the existing ones | Create the default list when an organization is created |
 | Mockito "self-attaching" warning when running tests | Configure Mockito as a Java agent when Mockito tests are added |
 | Customer pages have no tests of their own | They use the same hooks and components as the vendor pages, which are tested; add customer-specific tests if their behaviour diverges |
 | No CORS configuration (dev proxy only) | Needed only if frontend and backend are deployed on different domains |
@@ -142,5 +146,6 @@ Last updated: 2026-12-23
 | Backend | `InvoiceIssueConcurrencyTest` (`@SpringBootTest`, real commits, own organization, cleans up) | ✅ 2/2 passing |
 | Backend | `AmountInWordsTest`, `IndianRupeesTest`, `InvoicePdfRendererTest` (plain unit tests; the renderer test reads real PDFs back) | ✅ 16 + 9 + 7 passing |
 | Backend | `PaymentServiceTest`, `PaymentControllerTest`, `PaymentRepositoryTest`, `PaymentConcurrencyTest` | ✅ 7 + 6 + 8 + 2 passing |
-| **Backend total** | | **✅ 217/217** |
-| Frontend | validation, Pagination, vendor list/form, item form logic, item list/form, invoice form logic, invoice list, invoice editor and view, PDF download, payment form logic, record payment, payment view (`npm test`) | ✅ 66/66 passing |
+| Backend | `ExpenseServiceTest`, `ExpenseCategoryServiceTest`, `ExpenseControllerTest`, `ExpenseRepositoryTest` | ✅ 12 + 5 + 6 + 8 passing |
+| **Backend total** | | **✅ 248/248** |
+| Frontend | validation, Pagination, vendor list/form, item form logic, item list/form, invoice form logic, invoice list, invoice editor and view, PDF download, payment form logic, record payment, payment view, expense form logic, expense form, expense categories (`npm test`) | ✅ 77/77 passing |

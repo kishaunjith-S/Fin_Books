@@ -121,6 +121,15 @@ public class VendorService {
         vendorRepository.delete(findVendor(id));
     }
 
+    /**
+     * For the expense module: the vendor entity, so an expense can link to it and read its
+     * GSTIN and state. Backend-internal: never returned by a controller. Same 404 rule as above.
+     */
+    @Transactional(readOnly = true)
+    public Vendor getVendorForExpense(Long id) {
+        return findVendor(id);
+    }
+
     // --- helpers ---
 
     /** Only finds vendors of the current organization; others look "not found" (404, not 403). */

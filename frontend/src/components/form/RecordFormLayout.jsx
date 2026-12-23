@@ -5,9 +5,12 @@ import StatusBadge from '../StatusBadge'
 /**
  * The frame shared by create/edit pages: back link, title with status, error banner,
  * the form's sections (children), and the Save / Cancel / Mark inactive / Delete bar.
- * `form` is the object returned by useRecordForm.
+ * `form` is the object returned by useRecordForm. hasStatus={false} for records with no
+ * active/inactive status (expenses): no badge and no "Mark as inactive" button.
  */
-export default function RecordFormLayout({ form, listPath, listLabel, newTitle, createLabel, children }) {
+export default function RecordFormLayout({
+  form, listPath, listLabel, newTitle, createLabel, hasStatus = true, children,
+}) {
   const { isEdit, record, loadError, loading, formError, saving, handleSubmit, toggleActive, remove } = form
 
   if (loadError) {
@@ -29,7 +32,7 @@ export default function RecordFormLayout({ form, listPath, listLabel, newTitle, 
       </Link>
       <div className="mt-2 flex items-center gap-3">
         <h1 className="text-2xl font-semibold">{isEdit ? form.recordName : newTitle}</h1>
-        {isEdit && <StatusBadge active={record.active} />}
+        {isEdit && hasStatus && <StatusBadge active={record.active} />}
       </div>
 
       <Alert>{formError}</Alert>
@@ -52,13 +55,15 @@ export default function RecordFormLayout({ form, listPath, listLabel, newTitle, 
 
           {isEdit && (
             <div className="ml-auto flex gap-2">
-              <button
-                type="button"
-                onClick={toggleActive}
-                className="rounded-md border border-slate-300 bg-white px-3 py-2 text-sm hover:bg-slate-50"
-              >
-                {record.active ? 'Mark as inactive' : 'Mark as active'}
-              </button>
+              {hasStatus && (
+                <button
+                  type="button"
+                  onClick={toggleActive}
+                  className="rounded-md border border-slate-300 bg-white px-3 py-2 text-sm hover:bg-slate-50"
+                >
+                  {record.active ? 'Mark as inactive' : 'Mark as active'}
+                </button>
+              )}
               <button
                 type="button"
                 onClick={remove}

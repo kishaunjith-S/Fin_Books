@@ -4,6 +4,8 @@ import java.util.Locale;
 
 import org.springframework.data.jpa.domain.Specification;
 
+import com.finbooks.common.payment.PaymentMode;
+
 /** Reusable WHERE conditions for the payment list (combined with Specification.allOf). */
 final class PaymentSpecifications {
 

@@ -3,6 +3,7 @@ package com.finbooks.invoice;
 import java.math.BigDecimal;
 
 import com.finbooks.item.Item;
+import com.finbooks.tax.GstCalculator;
 
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
