@@ -200,6 +200,10 @@ A second issue in the same organization waits at step 2 and then reads the updat
 - Existing invoices were filled from their organization by the migration. Demo Company was given the sample GSTIN `29AAAAA0000A1Z5` before V8, so its two invoices (made before this rule) stay valid.
 - Left out: GSTIN checksum, HSN required on lines, composition scheme, reverse charge, exports/SEZ, e-invoicing (IRN), cess.
 
+### Seller name (V9)
+
+- `invoices.organization_name VARCHAR(150) NOT NULL`, copied from the organization on every draft save and again on issue (the name decides no figures, so a rename needs no new save). An issued invoice keeps the name it was issued under, even if the organization is renamed later. The migration filled existing invoices from their organization before adding `NOT NULL`.
+
 ## 5. Planned tables by phase
 
 | Phase | Tables |

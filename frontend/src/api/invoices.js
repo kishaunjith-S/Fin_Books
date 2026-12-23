@@ -48,3 +48,25 @@ export async function voidInvoice(id) {
 export async function deleteInvoice(id) {
   await apiClient.delete(`/invoices/${id}`)
 }
+
+/**
+ * GET /api/invoices/{id}/pdf as a Blob (raw bytes; JSON parsing would corrupt them).
+ * With responseType "blob" an error body is a Blob too, so it is turned back into JSON
+ * here, and errorMessage() can read its "detail" as usual.
+ */
+export async function downloadInvoicePdf(id) {
+  try {
+    const response = await apiClient.get(`/invoices/${id}/pdf`, { responseType: 'blob' })
+    return response.data
+  } catch (err) {
+    const body = err?.response?.data
+    if (body instanceof Blob) {
+      try {
+        err.response.data = JSON.parse(await body.text())
+      } catch {
+        // Not JSON: keep the error as it is.
+      }
+    }
+    throw err
+  }
+}

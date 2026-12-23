@@ -39,7 +39,7 @@ backend/src/main/java/com/finbooks/
 ├── customer/                  CRUD, search, filters, paging         ✅ built
 ├── vendor/                    CRUD, search, paging                  ✅ built
 ├── item/                      goods/services, HSN/SAC, price, GST rate ✅ built
-├── invoice/                   drafts, GST rules, issue/void       ✅ API + screens (PDF next)
+├── invoice/                   drafts, GST rules, issue/void, PDF  ✅ API + screens + PDF (invoice/pdf: OpenPDF renderer)
 ├── payment/  expense/
 ├── accounting/                chart of accounts, journals        Phase 9
 └── reports/
@@ -115,8 +115,7 @@ frontend/src/
 │   ├── customers.js          one file of API functions per backend module
 │   ├── vendors.js
 │   ├── items.js
-│   ├── invoices.js          includes previewInvoice (totals without saving) and issue/void
-│   └── organization.js
+│   └── invoices.js          includes previewInvoice (totals without saving), issue/void, downloadInvoicePdf (Blob)
 ├── components/
 │   ├── layout/               AppLayout (frame + <Outlet/>), Sidebar
 │   ├── form/                 FormField, StateSelect, RecordFormLayout (+ FormSection)
@@ -126,7 +125,7 @@ frontend/src/
 │   └── InvoiceStatusBadge.jsx  Draft/Issued/Paid/Void, or Overdue (worked out, not stored)
 ├── constants/                fixed reference data (GST state codes, offered GST rates)
 ├── hooks/                    usePagedList (URL filters + fetch + paging), useRecordForm (load/validate/save/delete), useInvoiceForm (lines, live preview, save/issue/delete), useDebouncedValue
-├── utils/                    validation.js (shared contact checks, API → form values), money.js (₹ formatting), dates.js (ISO dates, never shifted by time zone)
+├── utils/                    validation.js (shared contact checks, API → form values), money.js (₹ formatting), dates.js (ISO dates, never shifted by time zone), saveFile.js (Blob → downloaded file)
 └── pages/                    one component per screen; folders per module (customers/, ...)
 ```
 
@@ -140,6 +139,7 @@ Conventions:
 - Money is sent to the backend as text (`"12.50"`), never as a JavaScript number, so it reaches `BigDecimal` exactly.
 - Tax is calculated in one place, the backend. The invoice editor sends the draft to `POST /api/invoices/preview` 0.4 s after typing stops (an older request is cancelled), so the totals on screen are exactly what saving will store.
 - `/invoices/:id` opens a draft in the editor and anything else in the read-only view: an issued invoice never changes. `print:` classes hide the app frame when printing.
+- The official copy of an invoice is the PDF from `GET /api/invoices/{id}/pdf`, drawn by the backend (`InvoicePdfRenderer`, OpenPDF) from the same `InvoiceResponse` the API returns, so no figure is calculated twice.
 
 ## 9. Local development
 

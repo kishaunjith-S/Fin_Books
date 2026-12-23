@@ -5,7 +5,10 @@ import java.net.URI;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.domain.Sort;
 import org.springframework.data.web.PageableDefault;
+import org.springframework.http.ContentDisposition;
+import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
+import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -46,6 +49,21 @@ public class InvoiceController {
     @GetMapping("/{id}")
     public InvoiceResponse getInvoice(@PathVariable Long id) {
         return invoiceService.getInvoice(id);
+    }
+
+    /**
+     * GET /api/invoices/{id}/pdf: the issued invoice as a PDF file.
+     * Content-Disposition "attachment" tells the browser to save it as INV-000003.pdf
+     * rather than show it; the body is the raw bytes, not JSON.
+     */
+    @GetMapping("/{id}/pdf")
+    public ResponseEntity<byte[]> downloadInvoicePdf(@PathVariable Long id) {
+        InvoicePdf pdf = invoiceService.getInvoicePdf(id);
+        return ResponseEntity.ok()
+                .contentType(MediaType.APPLICATION_PDF)
+                .header(HttpHeaders.CONTENT_DISPOSITION,
+                        ContentDisposition.attachment().filename(pdf.fileName()).build().toString())
+                .body(pdf.content());
     }
 
     @PostMapping

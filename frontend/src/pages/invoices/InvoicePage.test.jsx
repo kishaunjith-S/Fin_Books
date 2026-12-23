@@ -2,10 +2,10 @@ import { screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { describe, expect, it, vi } from 'vitest'
 import { listCustomers } from '../../api/customers'
-import { createInvoice, getInvoice, issueInvoice, previewInvoice, voidInvoice } from '../../api/invoices'
+import { createInvoice, downloadInvoicePdf, getInvoice, issueInvoice, previewInvoice, voidInvoice } from '../../api/invoices'
 import { listItems } from '../../api/items'
-import { getOrganization } from '../../api/organization'
 import { renderWithRouter } from '../../test/renderWithRouter'
+import { saveFile } from '../../utils/saveFile'
 import InvoicePage from './InvoicePage'
 
 vi.mock('../../api/invoices', () => ({
@@ -16,10 +16,11 @@ vi.mock('../../api/invoices', () => ({
   issueInvoice: vi.fn(),
   voidInvoice: vi.fn(),
   deleteInvoice: vi.fn(),
+  downloadInvoicePdf: vi.fn(),
 }))
 vi.mock('../../api/customers', () => ({ listCustomers: vi.fn() }))
 vi.mock('../../api/items', () => ({ listItems: vi.fn() }))
-vi.mock('../../api/organization', () => ({ getOrganization: vi.fn() }))
+vi.mock('../../utils/saveFile', () => ({ saveFile: vi.fn() }))
 
 const page = (content) => ({ content, page: 0, size: 100, totalElements: content.length, totalPages: 1 })
 const ACME = { id: 75, displayName: 'Acme Private Limited', stateCode: '29', paymentTermsDays: 45 }
@@ -27,7 +28,8 @@ const PEN = { id: 5, name: 'Ball Pen', description: null, hsnSacCode: '9608', un
 
 /** What the backend's preview answers for 100 pens at ₹12.50, 18%, same state. */
 const PREVIEW = {
-  id: null, status: 'DRAFT', customerName: 'Acme Private Limited', organizationGstin: '29AAAAA0000A1Z5',
+  id: null, status: 'DRAFT', customerName: 'Acme Private Limited', organizationName: 'Demo Company',
+  organizationGstin: '29AAAAA0000A1Z5',
   subtotal: 1250, cgstAmount: 112.5, sgstAmount: 112.5, igstAmount: 0, total: 1475,
   lines: [{ amount: 1250 }],
 }
@@ -44,7 +46,6 @@ const ISSUED = {
 function renderPage(url) {
   listCustomers.mockResolvedValue(page([ACME]))
   listItems.mockResolvedValue(page([PEN]))
-  getOrganization.mockResolvedValue({ name: 'Demo Company' })
   return renderWithRouter(url, [
     { path: '/invoices', element: <p>invoice list</p> },
     { path: '/invoices/new', element: <InvoicePage /> },
@@ -164,7 +165,7 @@ describe('InvoicePage (issued invoice)', () => {
     expect(screen.getByText('Overdue')).toBeInTheDocument() // due 1 Dec 2026, still owed
     expect(screen.queryByRole('textbox')).not.toBeInTheDocument()
     expect(screen.getByText('GSTIN 29AAAAA0000A1Z5')).toBeInTheDocument()
-    expect(await screen.findByText('Demo Company')).toBeInTheDocument()
+    expect(screen.getByText('Demo Company')).toBeInTheDocument() // the name copied onto the invoice
 
     await user.click(screen.getByRole('button', { name: 'Void invoice' }))
 
@@ -172,5 +173,21 @@ describe('InvoicePage (issued invoice)', () => {
     expect(await screen.findByText('Voided invoice INV-000003.')).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: 'Void invoice' })).not.toBeInTheDocument()
     expect(screen.queryByText('Overdue')).not.toBeInTheDocument()
+  })
+
+  it('downloads the PDF under the invoice number, and shows why when it cannot', async () => {
+    const user = userEvent.setup()
+    const pdf = new Blob(['%PDF-'], { type: 'application/pdf' })
+    getInvoice.mockResolvedValue(ISSUED)
+    downloadInvoicePdf.mockResolvedValueOnce(pdf)
+    renderPage('/invoices/12')
+
+    await user.click(await screen.findByRole('button', { name: 'Download PDF' }))
+    expect(downloadInvoicePdf).toHaveBeenCalledWith(12)
+    expect(saveFile).toHaveBeenCalledWith(pdf, 'INV-000003.pdf')
+
+    downloadInvoicePdf.mockRejectedValueOnce({ response: { status: 409, data: { detail: 'Not available' } } })
+    await user.click(screen.getByRole('button', { name: 'Download PDF' }))
+    expect(await screen.findByRole('alert')).toHaveTextContent('Not available')
   })
 })

@@ -28,6 +28,7 @@ import com.finbooks.common.exception.ResourceNotFoundException;
 import com.finbooks.customer.Customer;
 import com.finbooks.customer.CustomerService;
 import com.finbooks.customer.CustomerType;
+import com.finbooks.invoice.pdf.InvoicePdfRenderer;
 import com.finbooks.item.Item;
 import com.finbooks.item.ItemService;
 import com.finbooks.item.ItemType;
@@ -64,6 +65,9 @@ class InvoiceServiceTest {
     @Mock
     private OrganizationService organizationService;
 
+    @Mock
+    private InvoicePdfRenderer pdfRenderer;
+
     private InvoiceService invoiceService;
     private Organization organization;
     private Customer acme;
@@ -72,7 +76,7 @@ class InvoiceServiceTest {
     @BeforeEach
     void setUp() {
         invoiceService = new InvoiceService(invoiceRepository, numberGenerator, customerService, itemService,
-                organizationService, new CurrentOrganizationProvider(ORG_ID));
+                organizationService, new CurrentOrganizationProvider(ORG_ID), pdfRenderer);
         organization = new Organization("Demo Company", null, "29", "INR");
 
         acme = new Customer(organization);
@@ -120,6 +124,7 @@ class InvoiceServiceTest {
         assertThat(invoice.customerName()).isEqualTo("Acme Private Limited");
         assertThat(invoice.billingCity()).isEqualTo("Bengaluru");
         assertThat(invoice.placeOfSupply()).isEqualTo("29");            // from the customer
+        assertThat(invoice.organizationName()).isEqualTo("Demo Company"); // the seller, copied
         assertThat(invoice.dueDate()).isEqualTo(DEC_23.plusDays(30));    // the customer's terms
 
         InvoiceLineResponse line = invoice.lines().getFirst();
@@ -273,7 +278,7 @@ class InvoiceServiceTest {
     private Invoice draftFor(Customer customer) {
         Invoice invoice = new Invoice(organization);
         invoice.billTo(customer);
-        invoice.setSeller(REGISTERED.gstin(), REGISTERED.stateCode());
+        invoice.setSeller(REGISTERED.name(), REGISTERED.gstin(), REGISTERED.stateCode());
         return invoice;
     }
 
@@ -295,6 +300,42 @@ class InvoiceServiceTest {
         assertThat(invoice.invoiceNumber()).isEqualTo("INV-000007");
         assertThat(invoice.issuedAt()).isNotNull();
         verify(invoiceRepository).flush();
+    }
+
+    @Test
+    void issuedInvoiceGetsTheOrganizationNameInUseOnTheDayItIsIssued() {
+        when(invoiceRepository.findForUpdate(9L, ORG_ID)).thenReturn(Optional.of(draftFor(acme)));
+        // Renamed after the draft was saved; the GST details are unchanged, so no new save is needed.
+        when(organizationService.getCurrentOrganization()).thenReturn(
+                new OrganizationResponse(ORG_ID, "Demo Company Pvt Ltd", "29AAAAA0000A1Z5", "29", "INR", null, null));
+        when(numberGenerator.nextNumber(ORG_ID)).thenReturn("INV-000007");
+
+        InvoiceResponse invoice = invoiceService.issueInvoice(9L);
+
+        assertThat(invoice.organizationName()).isEqualTo("Demo Company Pvt Ltd");
+    }
+
+    @Test
+    void pdfOfAnIssuedInvoiceIsNamedAfterItsNumber() {
+        Invoice invoice = draftFor(acme);
+        invoice.issue("INV-000007", Instant.parse("2026-12-23T10:00:00Z"));
+        when(invoiceRepository.findByIdAndOrganizationId(9L, ORG_ID)).thenReturn(Optional.of(invoice));
+        when(pdfRenderer.render(any(InvoiceResponse.class))).thenReturn(new byte[] {1, 2, 3});
+
+        InvoicePdf pdf = invoiceService.getInvoicePdf(9L);
+
+        assertThat(pdf.fileName()).isEqualTo("INV-000007.pdf");
+        assertThat(pdf.content()).containsExactly(1, 2, 3);
+    }
+
+    @Test
+    void draftCannotBeDownloadedAsAPdf() {
+        when(invoiceRepository.findByIdAndOrganizationId(9L, ORG_ID)).thenReturn(Optional.of(draftFor(acme)));
+
+        assertThatThrownBy(() -> invoiceService.getInvoicePdf(9L))
+                .isInstanceOf(ConflictException.class)
+                .hasMessageContaining("issue it first");
+        verify(pdfRenderer, never()).render(any());
     }
 
     @Test

@@ -1,13 +1,13 @@
-import { useEffect, useState } from 'react'
+import { useState } from 'react'
 import { Link, useLocation } from 'react-router'
 import { errorMessage } from '../../api/errors'
-import { voidInvoice } from '../../api/invoices'
-import { getOrganization } from '../../api/organization'
+import { downloadInvoicePdf, voidInvoice } from '../../api/invoices'
 import Alert from '../../components/Alert'
 import InvoiceStatusBadge from '../../components/InvoiceStatusBadge'
 import { GST_STATES } from '../../constants/gstStates'
 import { formatDate } from '../../utils/dates'
 import { formatRupees } from '../../utils/money'
+import { saveFile } from '../../utils/saveFile'
 import InvoiceTotals from './InvoiceTotals'
 
 const stateName = (code) => {
@@ -24,17 +24,22 @@ export default function InvoiceView({ invoice, onChange }) {
   const [message, setMessage] = useState(flashMessage)
   const [error, setError] = useState(null)
   const [busy, setBusy] = useState(false)
-  const [organizationName, setOrganizationName] = useState('')
-
-  useEffect(() => {
-    getOrganization()
-      .then((organization) => setOrganizationName(organization.name))
-      .catch(() => setOrganizationName(''))
-  }, [])
 
   // The backend sends either CGST + SGST or IGST, never both: show only the columns in use.
   const intraState = invoice.lines.some((line) => Number(line.cgstAmount) > 0)
   const interState = invoice.lines.some((line) => Number(line.igstAmount) > 0)
+
+  async function handleDownload() {
+    setBusy(true)
+    setError(null)
+    try {
+      saveFile(await downloadInvoicePdf(invoice.id), `${invoice.invoiceNumber}.pdf`)
+    } catch (err) {
+      setError(errorMessage(err))
+    } finally {
+      setBusy(false)
+    }
+  }
 
   async function handleVoid() {
     const question = `Void invoice ${invoice.invoiceNumber}? It stays in your records with its number, `
@@ -62,6 +67,14 @@ export default function InvoiceView({ invoice, onChange }) {
           <h1 className="text-2xl font-semibold">{invoice.invoiceNumber}</h1>
           <InvoiceStatusBadge invoice={invoice} />
           <div className="ml-auto flex gap-2">
+            <button
+              type="button"
+              onClick={handleDownload}
+              disabled={busy}
+              className="rounded-md bg-brand-600 px-3 py-2 text-sm font-medium text-white hover:bg-brand-700 disabled:opacity-50"
+            >
+              Download PDF
+            </button>
             <button
               type="button"
               onClick={() => window.print()}
@@ -94,7 +107,7 @@ export default function InvoiceView({ invoice, onChange }) {
 
         <header className="flex flex-wrap justify-between gap-6">
           <div>
-            <p className="text-lg font-semibold">{organizationName}</p>
+            <p className="text-lg font-semibold">{invoice.organizationName}</p>
             <p className="text-sm text-slate-600">
               {invoice.organizationGstin ? `GSTIN ${invoice.organizationGstin}` : 'Not registered for GST'}
             </p>

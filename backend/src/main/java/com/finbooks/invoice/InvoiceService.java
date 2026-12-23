@@ -23,6 +23,7 @@ import com.finbooks.common.response.PageResponse;
 import com.finbooks.customer.Customer;
 import com.finbooks.customer.CustomerService;
 import com.finbooks.item.Item;
+import com.finbooks.invoice.pdf.InvoicePdfRenderer;
 import com.finbooks.item.ItemService;
 import com.finbooks.organization.CurrentOrganizationProvider;
 import com.finbooks.organization.OrganizationResponse;
@@ -45,6 +46,7 @@ public class InvoiceService {
     private final ItemService itemService;
     private final OrganizationService organizationService;
     private final CurrentOrganizationProvider currentOrganizationProvider;
+    private final InvoicePdfRenderer pdfRenderer;
 
     public InvoiceService(
             InvoiceRepository invoiceRepository,
@@ -52,13 +54,15 @@ public class InvoiceService {
             CustomerService customerService,
             ItemService itemService,
             OrganizationService organizationService,
-            CurrentOrganizationProvider currentOrganizationProvider) {
+            CurrentOrganizationProvider currentOrganizationProvider,
+            InvoicePdfRenderer pdfRenderer) {
         this.invoiceRepository = invoiceRepository;
         this.numberGenerator = numberGenerator;
         this.customerService = customerService;
         this.itemService = itemService;
         this.organizationService = organizationService;
         this.currentOrganizationProvider = currentOrganizationProvider;
+        this.pdfRenderer = pdfRenderer;
     }
 
     @Transactional(readOnly = true)
@@ -85,6 +89,19 @@ public class InvoiceService {
     @Transactional(readOnly = true)
     public InvoiceResponse getInvoice(Long id) {
         return InvoiceResponse.from(findInvoice(id));
+    }
+
+    /**
+     * The invoice as a PDF file. Drafts have no number and may still change, so only issued
+     * (and void, stamped VOID) invoices can be downloaded. Built on each request, never stored.
+     */
+    @Transactional(readOnly = true)
+    public InvoicePdf getInvoicePdf(Long id) {
+        Invoice invoice = findInvoice(id);
+        if (invoice.isDraft()) {
+            throw new ConflictException("This invoice is a draft; issue it first to download it as a PDF");
+        }
+        return new InvoicePdf(invoice.getInvoiceNumber() + ".pdf", pdfRenderer.render(InvoiceResponse.from(invoice)));
     }
 
     @Transactional
@@ -149,6 +166,9 @@ public class InvoiceService {
                     + "save the draft again to update its tax, then issue it");
         }
 
+        // The name decides no figures, so a rename since the last save needs no new save:
+        // the invoice simply gets the name in use on the day it is issued.
+        invoice.setSeller(organization.name(), organization.gstin(), organization.stateCode());
         invoice.issue(numberGenerator.nextNumber(currentOrganizationId()), Instant.now());
         invoiceRepository.flush();
         return InvoiceResponse.from(invoice);
@@ -194,7 +214,7 @@ public class InvoiceService {
             lines.add(toLine(request.lines().get(i), i + 1));
         }
         OrganizationResponse organization = organizationService.getCurrentOrganization();
-        invoice.setSeller(organization.gstin(), organization.stateCode());
+        invoice.setSeller(organization.name(), organization.gstin(), organization.stateCode());
         invoice.replaceLines(lines);
     }
 

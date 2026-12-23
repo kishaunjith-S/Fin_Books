@@ -58,6 +58,14 @@
 			<scope>runtime</scope>
 		</dependency>
 
+		<!-- PDF generation (invoices). 3.0.x is the newest line built for Java 21 (4.x needs Java 25).
+		     Licence: LGPL 2.1 / MPL 2.0, fine to use as an unmodified library. -->
+		<dependency>
+			<groupId>com.github.librepdf</groupId>
+			<artifactId>openpdf</artifactId>
+			<version>3.0.8</version>
+		</dependency>
+
 		<dependency>
 			<groupId>org.springframework.boot</groupId>
 			<artifactId>spring-boot-devtools</artifactId>

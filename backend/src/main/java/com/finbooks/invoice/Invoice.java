@@ -84,7 +84,10 @@ public class Invoice {
     @Column(name = "billing_postal_code", length = 6)
     private String billingPostalCode;
 
-    // The seller's GST details, copied from the organization (V8). No GSTIN -> no GST.
+    // The seller, copied from the organization: name (V9), GST details (V8). No GSTIN -> no GST.
+    @Column(name = "organization_name", nullable = false, length = 150)
+    private String organizationName;
+
     @Column(name = "organization_gstin", length = 15)
     private String organizationGstin;
 
@@ -167,8 +170,9 @@ public class Invoice {
         this.billingPostalCode = customer.getBillingPostalCode();
     }
 
-    /** Copies the organization's GST details; they decide the tax in replaceLines. */
-    public void setSeller(String gstin, String stateCode) {
+    /** Copies the organization's name and GST details; the GST details decide the tax in replaceLines. */
+    public void setSeller(String name, String gstin, String stateCode) {
+        this.organizationName = name;
         this.organizationGstin = gstin;
         this.organizationStateCode = stateCode;
     }
@@ -295,6 +299,10 @@ public class Invoice {
 
     public String getBillingPostalCode() {
         return billingPostalCode;
+    }
+
+    public String getOrganizationName() {
+        return organizationName;
     }
 
     public String getOrganizationGstin() {

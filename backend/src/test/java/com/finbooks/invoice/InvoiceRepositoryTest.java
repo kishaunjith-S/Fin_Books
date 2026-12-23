@@ -89,7 +89,7 @@ class InvoiceRepositoryTest {
         Invoice invoice = new Invoice(org);
         invoice.billTo(customer);
         invoice.setDates(DEC_23, DEC_23.plusDays(30));
-        invoice.setSeller("29AAAAA0000A1Z5", "29");
+        invoice.setSeller("Demo Company", "29AAAAA0000A1Z5", "29");
         invoice.setPlaceOfSupply("29");
         invoice.replaceLines(List.of(lines));
         return invoiceRepository.saveAndFlush(invoice);
