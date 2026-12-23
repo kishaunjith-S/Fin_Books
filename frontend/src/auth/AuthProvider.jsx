@@ -28,6 +28,8 @@ export default function AuthProvider({ children }) {
       ...state,
       login: async (email, password) => signIn(await authApi.login(email, password)),
       signup: async (values) => signIn(await authApi.signup(values)),
+      acceptInvitation: async (token, values) => signIn(await authApi.acceptInvitation(token, values)),
+      switchOrganization: async (organizationId) => signIn(await authApi.switchOrganization(organizationId)),
       logout: async () => {
         try {
           await authApi.logout()

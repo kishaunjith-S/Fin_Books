@@ -1,14 +1,9 @@
 package com.finbooks.security;
 
-import java.nio.charset.StandardCharsets;
-import java.security.MessageDigest;
-import java.security.NoSuchAlgorithmException;
-import java.security.SecureRandom;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
-import java.util.Base64;
-import java.util.HexFormat;
+import java.util.List;
 import java.util.Locale;
 
 import org.slf4j.Logger;
@@ -18,12 +13,16 @@ import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import com.finbooks.common.crypto.SecureTokens;
 import com.finbooks.common.exception.BadRequestException;
 import com.finbooks.common.exception.ConflictException;
+import com.finbooks.common.exception.ResourceNotFoundException;
 import com.finbooks.common.exception.UnauthorizedException;
 import com.finbooks.expense.ExpenseCategoryService;
 import com.finbooks.organization.Organization;
 import com.finbooks.organization.OrganizationService;
+import com.finbooks.team.OrganizationInvitation;
+import com.finbooks.team.TeamService;
 import com.finbooks.user.OrganizationMember;
 import com.finbooks.user.OrganizationMemberRepository;
 import com.finbooks.user.Role;
@@ -52,11 +51,11 @@ public class AuthService {
     private final RefreshTokenRepository refreshTokenRepository;
     private final OrganizationService organizationService;
     private final ExpenseCategoryService expenseCategoryService;
+    private final TeamService teamService;
     private final TokenService tokenService;
     private final PasswordEncoder passwordEncoder;
     private final Clock clock;
     private final Duration refreshTokenLifetime;
-    private final SecureRandom random = new SecureRandom();
 
     // Checked against when the email is unknown, so an unknown email takes as long to
     // refuse as a wrong password (otherwise response times would reveal which emails exist).
@@ -68,6 +67,7 @@ public class AuthService {
             RefreshTokenRepository refreshTokenRepository,
             OrganizationService organizationService,
             ExpenseCategoryService expenseCategoryService,
+            TeamService teamService,
             TokenService tokenService,
             PasswordEncoder passwordEncoder,
             Clock clock,
@@ -77,6 +77,7 @@ public class AuthService {
         this.refreshTokenRepository = refreshTokenRepository;
         this.organizationService = organizationService;
         this.expenseCategoryService = expenseCategoryService;
+        this.teamService = teamService;
         this.tokenService = tokenService;
         this.passwordEncoder = passwordEncoder;
         this.clock = clock;
@@ -91,9 +92,7 @@ public class AuthService {
     @Transactional
     public Session signup(SignupRequest request) {
         String email = normalizeEmail(request.email());
-        if (request.password().trim().equalsIgnoreCase(email)) {
-            throw new BadRequestException("The password must not be the same as the email");
-        }
+        checkNewPassword(request.password(), email);
         if (userRepository.existsByEmail(email)) {
             throw new ConflictException("An account with this email already exists; log in instead");
         }
@@ -177,6 +176,59 @@ public class AuthService {
                 .ifPresent(token -> token.revoke(clock.instant()));
     }
 
+    /**
+     * Joins an organization through an invitation link, then logs in to it.
+     * New email: creates the account with the given name and password.
+     * Existing account: its password must be given, as at login (wrong ones count towards the lockout).
+     */
+    @Transactional(noRollbackFor = UnauthorizedException.class)
+    public Session acceptInvitation(String rawToken, AcceptInvitationRequest request) {
+        Instant now = clock.instant();
+        OrganizationInvitation invitation = teamService.openInvitationForUpdate(rawToken);
+        User user = userRepository.findByEmail(invitation.getEmail()).orElse(null);
+
+        if (user == null) {
+            if (request.fullName() == null || request.fullName().isBlank()) {
+                throw new BadRequestException("Enter your name");
+            }
+            checkNewPassword(request.password(), invitation.getEmail());
+            user = userRepository.save(new User(invitation.getEmail(), passwordEncoder.encode(request.password()),
+                    request.fullName().trim()));
+        } else if (user.isLocked(now) || !user.isActive()) {
+            throw new UnauthorizedException(LOGIN_FAILED);
+        } else if (!passwordEncoder.matches(request.password(), user.getPasswordHash())) {
+            user.recordFailedLogin(now);
+            throw new UnauthorizedException("The password is incorrect");
+        }
+
+        OrganizationMember member = teamService.accept(invitation, user);
+        user.recordSuccessfulLogin(now);
+        return startSession(member);
+    }
+
+    @Transactional(readOnly = true)
+    public List<MyOrganizationResponse> organizations(Long userId) {
+        return memberRepository.findByUserIdOrderByIdAsc(userId).stream()
+                .map(MyOrganizationResponse::from)
+                .toList();
+    }
+
+    /**
+     * New tokens for another organization of the same user. The refresh token of the session
+     * being left is revoked; the reply's cookie replaces it.
+     */
+    @Transactional
+    public Session switchOrganization(Long userId, Long organizationId, String rawRefreshToken) {
+        OrganizationMember member = memberRepository.findByUserIdAndOrganizationId(userId, organizationId)
+                .orElseThrow(() -> new ResourceNotFoundException("Organization", organizationId));
+        if (rawRefreshToken != null && !rawRefreshToken.isBlank()) {
+            refreshTokenRepository.findByTokenHash(hash(rawRefreshToken))
+                    .filter(token -> !token.isRevoked() && token.getUser().getId().equals(userId))
+                    .ifPresent(token -> token.revoke(clock.instant()));
+        }
+        return startSession(member);
+    }
+
     @Transactional(readOnly = true)
     public CurrentUserResponse currentUser(Long userId, Long organizationId) {
         return memberRepository.findByUserIdAndOrganizationId(userId, organizationId)
@@ -203,24 +255,22 @@ public class AuthService {
         return refreshTokenLifetime;
     }
 
-    /** 32 random bytes (256 bits) from a cryptographically secure source, URL-safe text. */
-    private String randomToken() {
-        byte[] bytes = new byte[32];
-        random.nextBytes(bytes);
-        return Base64.getUrlEncoder().withoutPadding().encodeToString(bytes);
+    /** Same rules as SignupRequest's annotations, for paths where they cannot be annotations. */
+    private static void checkNewPassword(String password, String email) {
+        if (password.length() < 12 || password.length() > 64) {
+            throw new BadRequestException("The password must be 12 to 64 characters");
+        }
+        if (password.trim().equalsIgnoreCase(email)) {
+            throw new BadRequestException("The password must not be the same as the email");
+        }
     }
 
-    /**
-     * SHA-256, as hex. A fast hash is right here (unlike for passwords): the token is 256
-     * random bits, so there is nothing to guess, and it is looked up on every refresh.
-     */
+    private static String randomToken() {
+        return SecureTokens.newToken();
+    }
+
     static String hash(String rawToken) {
-        try {
-            byte[] digest = MessageDigest.getInstance("SHA-256").digest(rawToken.getBytes(StandardCharsets.UTF_8));
-            return HexFormat.of().formatHex(digest);
-        } catch (NoSuchAlgorithmException e) {
-            throw new IllegalStateException("SHA-256 is always available in Java", e);
-        }
+        return SecureTokens.hash(rawToken);
     }
 
     private static String normalizeEmail(String email) {

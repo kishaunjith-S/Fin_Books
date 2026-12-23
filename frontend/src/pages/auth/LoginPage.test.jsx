@@ -1,4 +1,5 @@
 import { render, screen } from '@testing-library/react'
+import { useState } from 'react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter, Route, Routes } from 'react-router'
 import { describe, expect, it, vi } from 'vitest'
@@ -7,11 +8,29 @@ import RequireAuth from '../../auth/RequireAuth'
 import LocationProbe from '../../test/LocationProbe'
 import LoginPage from './LoginPage'
 
-/** The app's routes with a fake login state, starting at `url`. */
+/**
+ * The app's routes with a fake login state, starting at `url`. Like the real AuthProvider,
+ * a successful login() switches the state to signed in (otherwise RequireAuth would send
+ * the user straight back to /login).
+ */
 function renderApp(url, auth) {
-  const value = { status: 'signedOut', user: null, login: vi.fn(), signup: vi.fn(), logout: vi.fn(), ...auth }
+  const calls = { login: auth.login ?? vi.fn().mockResolvedValue() }
+  function FakeAuth({ children }) {
+    const [status, setStatus] = useState(auth.status ?? 'signedOut')
+    const value = {
+      status,
+      user: status === 'signedIn' ? { fullName: 'Asha Rao' } : null,
+      signup: vi.fn(),
+      logout: vi.fn(),
+      login: async (...args) => {
+        await calls.login(...args)
+        setStatus('signedIn')
+      },
+    }
+    return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>
+  }
   render(
-    <AuthContext.Provider value={value}>
+    <FakeAuth>
       <MemoryRouter initialEntries={[url]}>
         <Routes>
           <Route path="/login" element={<LoginPage />} />
@@ -21,9 +40,9 @@ function renderApp(url, auth) {
         </Routes>
         <LocationProbe />
       </MemoryRouter>
-    </AuthContext.Provider>,
+    </FakeAuth>,
   )
-  return value
+  return calls
 }
 
 const location = () => screen.getByTestId('location').textContent.split('|')[0]
@@ -39,6 +58,7 @@ describe('login', () => {
     await user.click(screen.getByRole('button', { name: 'Log in' }))
 
     expect(auth.login).toHaveBeenCalledWith('asha@example.com', 'correct horse battery')
+    expect(await screen.findByText('Invoices page')).toBeInTheDocument()
     expect(location()).toBe('/invoices?status=PAID')
   })
 

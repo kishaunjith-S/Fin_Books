@@ -1,6 +1,7 @@
 package com.finbooks.security;
 
 import java.time.Duration;
+import java.util.List;
 
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
@@ -10,16 +11,21 @@ import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.security.oauth2.jwt.Jwt;
 import org.springframework.web.bind.annotation.CookieValue;
 import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
+import com.finbooks.team.InvitationDetails;
+import com.finbooks.team.TeamService;
+
 import jakarta.validation.Valid;
 
 /**
- * /api/auth: everything except /me is public (see SecurityConfig), since these are how a
- * user gets a token. The refresh token travels only in a cookie that is:
+ * /api/auth: signup, login, refresh, logout and the invitation links are public (see
+ * SecurityConfig), since they are how a user gets a token; me, organizations and
+ * switch-organization need one. The refresh token travels only in a cookie that is:
  *   HttpOnly        page scripts cannot read it, so an XSS bug cannot steal it;
  *   Secure          only sent over HTTPS (browsers treat http://localhost as secure);
  *   SameSite=Strict never sent on requests started by another site;
@@ -33,9 +39,11 @@ public class AuthController {
     private static final String COOKIE_PATH = "/api/auth";
 
     private final AuthService authService;
+    private final TeamService teamService;
 
-    public AuthController(AuthService authService) {
+    public AuthController(AuthService authService, TeamService teamService) {
         this.authService = authService;
+        this.teamService = teamService;
     }
 
     @PostMapping("/signup")
@@ -60,6 +68,33 @@ public class AuthController {
         return ResponseEntity.noContent()
                 .header(HttpHeaders.SET_COOKIE, cookie("", Duration.ZERO).toString())  // delete it
                 .build();
+    }
+
+    /** Public: what the invite page shows before joining. Unknown, used or expired links give 404. */
+    @GetMapping("/invitations/{token}")
+    public InvitationDetails invitation(@PathVariable String token) {
+        return teamService.invitationDetails(token);
+    }
+
+    /** Public: joins through the link and logs in to that organization. */
+    @PostMapping("/invitations/{token}/accept")
+    public ResponseEntity<AuthResponse> acceptInvitation(@PathVariable String token,
+            @Valid @RequestBody AcceptInvitationRequest request) {
+        return withCookie(HttpStatus.OK, authService.acceptInvitation(token, request));
+    }
+
+    /** Every organization the logged-in user belongs to, for the switcher. */
+    @GetMapping("/organizations")
+    public List<MyOrganizationResponse> organizations(@AuthenticationPrincipal Jwt jwt) {
+        return authService.organizations(Long.valueOf(jwt.getSubject()));
+    }
+
+    @PostMapping("/switch-organization")
+    public ResponseEntity<AuthResponse> switchOrganization(@AuthenticationPrincipal Jwt jwt,
+            @Valid @RequestBody SwitchOrganizationRequest request,
+            @CookieValue(name = REFRESH_COOKIE, required = false) String refreshToken) {
+        return withCookie(HttpStatus.OK,
+                authService.switchOrganization(Long.valueOf(jwt.getSubject()), request.organizationId(), refreshToken));
     }
 
     /** The logged-in user. @AuthenticationPrincipal hands over the access token Spring Security checked. */

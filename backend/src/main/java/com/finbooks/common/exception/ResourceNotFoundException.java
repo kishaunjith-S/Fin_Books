@@ -9,4 +9,9 @@ public class ResourceNotFoundException extends RuntimeException {
     public ResourceNotFoundException(String resourceName, Object id) {
         super(resourceName + " with id " + id + " was not found");
     }
+
+    /** For a 404 whose message is not "X with id N" (e.g. an invitation looked up by its link). */
+    public ResourceNotFoundException(String message) {
+        super(message);
+    }
 }

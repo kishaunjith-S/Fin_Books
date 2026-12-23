@@ -37,6 +37,7 @@ backend/src/main/java/com/finbooks/
 ├── security/                  Spring Security config, JWT, /api/auth (sign-up, login, refresh, logout, me) ✅ built
 ├── organization/              tenants: GET/PUT /api/organization  ✅ built
 ├── user/                      users, organization memberships, roles ✅ built
+├── team/                      /api/team: members, roles, invitation links ✅ API + screens
 ├── customer/                  CRUD, search, filters, paging         ✅ built
 ├── vendor/                    CRUD, search, paging                  ✅ built
 ├── item/                      goods/services, HSN/SAC, price, GST rate ✅ built
@@ -92,11 +93,13 @@ The browser is untrusted: anything the frontend checks, the backend checks again
 
 ## 5. Multi-tenancy (organizations)
 
-Every business table gets an `organization_id` from Phase 3 onwards ([ADR 003](decisions/003-organization-id-from-phase-3.md)). Services ask `organization/CurrentOrganizationProvider` which organization the request is for. It is an interface; `security/TokenOrganizationProvider` answers with the `org` claim of the logged-in user's access token, which Spring Security has already checked (signature, expiry) before the request reaches a controller. The organization is never taken from the request body or URL. Unit tests pass a lambda: `() -> ORG_ID`.
+Every business table gets an `organization_id` from Phase 3 onwards ([ADR 003](decisions/003-organization-id-from-phase-3.md)). Services ask `organization/CurrentOrganizationProvider` which organization the request is for. It is an interface; `security/TokenIdentity` answers with the `org` claim (and, as `user/CurrentUserProvider`, the `sub` claim) of the logged-in user's access token, which Spring Security has already checked (signature, expiry) before the request reaches a controller. The organization is never taken from the request body or URL. Unit tests pass a lambda: `() -> ORG_ID`.
 
 ## 5a. Authentication
 
 See [ADR 008](decisions/008-jwt-access-and-refresh-tokens.md). A login returns a 15-minute JWT access token in the body and a 14-day refresh token in an httpOnly cookie limited to `/api/auth`. Spring Security's `BearerTokenAuthenticationFilter` checks the token on every `/api/**` request; only `/api/health` and `/api/auth/signup|login|refresh|logout` are public. Missing or bad tokens get a 401 Problem Details body from `SecurityConfig`.
+
+**Roles** ([ADR 009](decisions/009-roles-checked-on-every-request.md)): after the token is checked, `security/MembershipCheck` reads the caller's current role in the token's organization from the database (a removed member gets 401 at once). `SecurityConfig` holds the one rule table: reading is open to every member, changes need ADMIN or ACCOUNTANT, `/api/team/**` changes, invitations and `/api/organization` need ADMIN. Rules that depend on data (at least one admin, not your own role) live in `team/TeamService`. Invitation links are public at `/api/auth/invitations/{token}`.
 
 ## 6. Configuration and secrets
 
@@ -116,11 +119,12 @@ Flyway owns the schema: every change is a versioned SQL file in `backend/src/mai
 frontend/src/
 ├── main.jsx                  mounts <App/> inside <BrowserRouter> and <AuthProvider>
 ├── App.jsx                   route table: URL → page (/login, /signup public; the rest inside <RequireAuth>)
-├── auth/                     AuthProvider (login state, refresh on page load), authContext.js (useAuth), RequireAuth (route guard)
+├── auth/                     AuthProvider (login state, refresh on page load, accept invitation, switch organization), authContext.js (useAuth, usePermissions), RequireAuth (route guard)
 ├── index.css                 Tailwind import + @theme colour tokens
 ├── api/
 │   ├── client.js             shared Axios instance (baseURL /api); access token in memory, Bearer header, on 401 one shared refresh then retry
-│   ├── auth.js               signup, login, refresh, logout
+│   ├── auth.js               signup, login, refresh, logout, invitations, my organizations, switch
+│   ├── team.js               members, roles, invitations
 │   ├── errors.js             Problem Details → message for the user
 │   ├── customers.js          one file of API functions per backend module
 │   ├── vendors.js

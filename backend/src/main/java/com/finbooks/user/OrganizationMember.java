@@ -56,6 +56,14 @@ public class OrganizationMember {
         this.createdAt = Instant.now();
     }
 
+    public void changeRole(Role role) {
+        this.role = role;
+    }
+
+    public Instant getCreatedAt() {
+        return createdAt;
+    }
+
     public Long getId() {
         return id;
     }

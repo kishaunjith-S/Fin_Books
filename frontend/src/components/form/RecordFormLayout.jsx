@@ -1,4 +1,5 @@
 import { Link } from 'react-router'
+import { usePermissions } from '../../auth/authContext'
 import Alert from '../Alert'
 import StatusBadge from '../StatusBadge'
 
@@ -12,6 +13,7 @@ export default function RecordFormLayout({
   form, listPath, listLabel, newTitle, createLabel, hasStatus = true, children,
 }) {
   const { isEdit, record, loadError, loading, formError, saving, handleSubmit, toggleActive, remove } = form
+  const { canEdit } = usePermissions()
 
   if (loadError) {
     return (
@@ -36,11 +38,16 @@ export default function RecordFormLayout({
       </div>
 
       <Alert>{formError}</Alert>
+      {!canEdit && <p className="mt-2 text-sm text-slate-500">You have view-only access.</p>}
 
       {/* noValidate: we show our own messages instead of the browser's pop-ups. */}
       <form onSubmit={handleSubmit} noValidate className="mt-5 space-y-6">
-        {children}
+        {/* A disabled fieldset disables every input inside it: viewers can read, not type. */}
+        <fieldset disabled={!canEdit} className="space-y-6">
+          {children}
+        </fieldset>
 
+        {canEdit && (
         <div className="flex items-center gap-3">
           <button
             type="submit"
@@ -74,6 +81,7 @@ export default function RecordFormLayout({
             </div>
           )}
         </div>
+        )}
       </form>
     </div>
   )

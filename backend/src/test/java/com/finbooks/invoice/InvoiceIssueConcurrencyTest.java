@@ -27,6 +27,7 @@ import com.finbooks.customer.Customer;
 import com.finbooks.customer.CustomerRepository;
 import com.finbooks.customer.CustomerType;
 import com.finbooks.organization.CurrentOrganizationProvider;
+import com.finbooks.user.CurrentUserProvider;
 import com.finbooks.organization.Organization;
 import com.finbooks.organization.OrganizationRepository;
 
@@ -46,6 +47,11 @@ class InvoiceIssueConcurrencyTest {
     // Every service call in this test acts for the test organization.
     @MockitoBean
     private CurrentOrganizationProvider currentOrganizationProvider;
+
+    // Not used here, but mocking the organization provider above replaces the bean that also
+    // supplies the current user (TokenIdentity), so this one needs a stand-in too.
+    @MockitoBean
+    private CurrentUserProvider currentUserProvider;
 
     @Autowired
     private InvoiceService invoiceService;

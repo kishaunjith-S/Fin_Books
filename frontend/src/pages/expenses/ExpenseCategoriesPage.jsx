@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { usePermissions } from '../../auth/authContext'
 import { Link } from 'react-router'
 import { errorMessage } from '../../api/errors'
 import {
@@ -16,6 +17,7 @@ const buttonClass = 'rounded-md border border-slate-300 bg-white px-2.5 py-1 tex
 
 /** /expenses/categories: add, rename, deactivate and delete expense categories. */
 export default function ExpenseCategoriesPage() {
+  const { canEdit } = usePermissions()
   const [categories, setCategories] = useState(null)
   const [error, setError] = useState(null)
   const [message, setMessage] = useState(null)
@@ -97,6 +99,7 @@ export default function ExpenseCategoriesPage() {
       <Alert kind="success">{message}</Alert>
       <Alert>{error}</Alert>
 
+      {canEdit && (
       <form onSubmit={handleAdd} className="mt-5 flex gap-2">
         <input
           value={newName}
@@ -113,6 +116,7 @@ export default function ExpenseCategoriesPage() {
           Add
         </button>
       </form>
+      )}
 
       <ul className="mt-4 divide-y divide-slate-100 rounded-lg border border-slate-200 bg-white">
         {categories === null && !error && <li className="px-4 py-3 text-sm text-slate-500">Loading…</li>}
@@ -135,6 +139,8 @@ export default function ExpenseCategoriesPage() {
               <>
                 <span className={`flex-1 ${category.active ? '' : 'text-slate-400'}`}>{category.name}</span>
                 {!category.active && <StatusBadge active={false} />}
+                {canEdit && (
+                <>
                 <button type="button" onClick={() => setEditing({ id: category.id, name: category.name })} className={buttonClass}>
                   Rename
                 </button>
@@ -149,6 +155,8 @@ export default function ExpenseCategoriesPage() {
                 >
                   Delete
                 </button>
+                </>
+                )}
               </>
             )}
           </li>

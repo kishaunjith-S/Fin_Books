@@ -1,6 +1,7 @@
 import { Route, Routes } from 'react-router'
 import RequireAuth from './auth/RequireAuth'
 import AppLayout from './components/layout/AppLayout'
+import InvitePage from './pages/auth/InvitePage'
 import LoginPage from './pages/auth/LoginPage'
 import SignupPage from './pages/auth/SignupPage'
 import DashboardPage from './pages/DashboardPage'
@@ -12,6 +13,7 @@ import ExpenseCategoriesPage from './pages/expenses/ExpenseCategoriesPage'
 import ExpenseFormPage from './pages/expenses/ExpenseFormPage'
 import ExpenseListPage from './pages/expenses/ExpenseListPage'
 import NotFoundPage from './pages/NotFoundPage'
+import TeamPage from './pages/team/TeamPage'
 import PaymentFormPage from './pages/payments/PaymentFormPage'
 import PaymentListPage from './pages/payments/PaymentListPage'
 import PaymentPage from './pages/payments/PaymentPage'
@@ -21,7 +23,7 @@ import VendorFormPage from './pages/vendors/VendorFormPage'
 import VendorListPage from './pages/vendors/VendorListPage'
 
 // The route table: which page renders for which URL.
-// /login and /signup are open to anyone. Everything else sits inside <RequireAuth>,
+// /login, /signup and /invite/:token are open to anyone. Everything else sits inside <RequireAuth>,
 // which sends signed-out visitors to /login; routes nested inside <AppLayout> render
 // in its <Outlet />, so every page shares the same sidebar and top bar.
 function App() {
@@ -29,6 +31,7 @@ function App() {
     <Routes>
       <Route path="login" element={<LoginPage />} />
       <Route path="signup" element={<SignupPage />} />
+      <Route path="invite/:token" element={<InvitePage />} />
       <Route element={<RequireAuth />}>
         <Route element={<AppLayout />}>
           <Route index element={<DashboardPage />} />
@@ -51,6 +54,7 @@ function App() {
           <Route path="expenses/new" element={<ExpenseFormPage />} />
           <Route path="expenses/categories" element={<ExpenseCategoriesPage />} />
           <Route path="expenses/:id" element={<ExpenseFormPage />} />
+          <Route path="team" element={<TeamPage />} />
           <Route path="*" element={<NotFoundPage />} />
         </Route>
       </Route>

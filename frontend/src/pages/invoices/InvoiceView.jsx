@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { usePermissions } from '../../auth/authContext'
 import { Link, useLocation } from 'react-router'
 import { errorMessage } from '../../api/errors'
 import { downloadInvoicePdf, voidInvoice } from '../../api/invoices'
@@ -23,6 +24,7 @@ const stateName = (code) => {
  * print: classes make it print cleanly on its own.
  */
 export default function InvoiceView({ invoice, onChange }) {
+  const { canEdit } = usePermissions()
   const flashMessage = useLocation().state?.message
   const [message, setMessage] = useState(flashMessage)
   const [error, setError] = useState(null)
@@ -88,7 +90,7 @@ export default function InvoiceView({ invoice, onChange }) {
           <h1 className="text-2xl font-semibold">{invoice.invoiceNumber}</h1>
           <InvoiceStatusBadge invoice={invoice} />
           <div className="ml-auto flex gap-2">
-            {canReceivePayment && (
+            {canEdit && canReceivePayment && (
               <Link
                 to={`/payments/new?invoiceId=${invoice.id}`}
                 className="rounded-md bg-emerald-600 px-3 py-2 text-sm font-medium text-white hover:bg-emerald-700"
@@ -111,7 +113,7 @@ export default function InvoiceView({ invoice, onChange }) {
             >
               Print
             </button>
-            {invoice.status === 'ISSUED' && (
+            {canEdit && invoice.status === 'ISSUED' && (
               <button
                 type="button"
                 onClick={handleVoid}

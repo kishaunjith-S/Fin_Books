@@ -3,6 +3,7 @@ package com.finbooks.organization;
 import java.util.Locale;
 
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 
 import com.finbooks.common.exception.ConflictException;
@@ -55,6 +56,18 @@ public class OrganizationService {
             throw new ConflictException("Another organization is already registered with GSTIN " + normalizedGstin);
         }
         return organizationRepository.save(new Organization(name.trim(), normalizedGstin, stateCode, "INR"));
+    }
+
+    /**
+     * For the team module: locks the current organization's row until the caller's transaction
+     * ends (see OrganizationRepository.findByIdForUpdate). MANDATORY: a lock outside a
+     * transaction would be released at once, so calling this without one is a bug.
+     */
+    @Transactional(propagation = Propagation.MANDATORY)
+    public Organization lockCurrentOrganization() {
+        Long organizationId = currentOrganizationProvider.getCurrentOrganizationId();
+        return organizationRepository.findByIdForUpdate(organizationId)
+                .orElseThrow(() -> new ResourceNotFoundException("Organization", organizationId));
     }
 
     /**

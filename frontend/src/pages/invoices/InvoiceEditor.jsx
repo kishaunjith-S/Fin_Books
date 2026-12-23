@@ -1,4 +1,5 @@
 import { Link } from 'react-router'
+import { usePermissions } from '../../auth/authContext'
 import Alert from '../../components/Alert'
 import FormField, { inputClass } from '../../components/form/FormField'
 import { FormSection } from '../../components/form/RecordFormLayout'
@@ -15,6 +16,7 @@ const cellInputClass =
 export default function InvoiceEditor({ draft, initialValues }) {
   const form = useInvoiceForm({ draft, initialValues })
   const { values, errors, preview } = form
+  const { canEdit } = usePermissions()
 
   // Props for a header field: value, onChange and the error wiring.
   function bind(name) {
@@ -41,8 +43,11 @@ export default function InvoiceEditor({ draft, initialValues }) {
       </p>
 
       <Alert>{form.formError}</Alert>
+      {!canEdit && <p className="mt-2 text-sm text-slate-500">You have view-only access.</p>}
 
-      <form onSubmit={form.handleSave} noValidate className="mt-5 space-y-6">
+      <form onSubmit={form.handleSave} noValidate className="mt-5">
+        {/* Disabled for viewers: every input and button inside stops working (Cancel is a link). */}
+        <fieldset disabled={!canEdit} className="space-y-6">
         <FormSection title="Customer and dates">
           <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
             <FormField label="Customer" htmlFor="customerId" required error={errors.customerId} className="lg:col-span-2">
@@ -135,6 +140,7 @@ export default function InvoiceEditor({ draft, initialValues }) {
             </button>
           )}
         </div>
+        </fieldset>
       </form>
     </div>
   )

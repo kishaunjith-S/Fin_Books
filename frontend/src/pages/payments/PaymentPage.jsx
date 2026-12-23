@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { usePermissions } from '../../auth/authContext'
 import { Link, useLocation, useNavigate, useParams } from 'react-router'
 import { errorMessage } from '../../api/errors'
 import { deletePayment, getPayment } from '../../api/payments'
@@ -11,6 +12,7 @@ import { formatRupees } from '../../utils/money'
 export default function PaymentPage() {
   const { id } = useParams()
   const navigate = useNavigate()
+  const { canEdit } = usePermissions()
   const flashMessage = useLocation().state?.message
   const [payment, setPayment] = useState(null)
   const [error, setError] = useState(null)
@@ -65,14 +67,16 @@ export default function PaymentPage() {
       </Link>
       <div className="mt-2 flex items-center gap-3">
         <h1 className="text-2xl font-semibold">Payment #{payment.id}</h1>
-        <button
-          type="button"
-          onClick={handleDelete}
-          disabled={busy}
-          className="ml-auto rounded-md border border-red-200 bg-white px-3 py-2 text-sm text-red-700 hover:bg-red-50 disabled:opacity-50"
-        >
-          Delete payment
-        </button>
+        {canEdit && (
+          <button
+            type="button"
+            onClick={handleDelete}
+            disabled={busy}
+            className="ml-auto rounded-md border border-red-200 bg-white px-3 py-2 text-sm text-red-700 hover:bg-red-50 disabled:opacity-50"
+          >
+            Delete payment
+          </button>
+        )}
       </div>
       <Alert kind="success">{flashMessage}</Alert>
       <Alert>{error}</Alert>

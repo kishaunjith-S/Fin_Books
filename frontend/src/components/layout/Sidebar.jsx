@@ -1,6 +1,6 @@
 import { NavLink } from 'react-router'
 
-// Sidebar entries. Pages that are not built yet show a "coming soon" placeholder.
+// Sidebar entries.
 const NAV_ITEMS = [
   { to: '/', label: 'Dashboard' },
   { to: '/customers', label: 'Customers' },
@@ -9,6 +9,7 @@ const NAV_ITEMS = [
   { to: '/invoices', label: 'Invoices' },
   { to: '/payments', label: 'Payments received' },
   { to: '/expenses', label: 'Expenses' },
+  { to: '/team', label: 'Team' },
 ]
 
 // NavLink is a <Link> that knows whether its URL is the current one,

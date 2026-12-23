@@ -42,7 +42,7 @@ public class TokenService {
                 .issuer(SecurityConfig.ISSUER)
                 .subject(String.valueOf(userId))       // "sub": who
                 .claim(ORGANIZATION_CLAIM, organizationId)
-                .claim(ROLE_CLAIM, role.name())
+                .claim(ROLE_CLAIM, role.name())     // for display only: the server reads the role from the database
                 .issuedAt(now)
                 .expiresAt(now.plus(accessTokenLifetime))
                 .build();

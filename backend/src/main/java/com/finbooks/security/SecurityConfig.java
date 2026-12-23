@@ -11,6 +11,7 @@ import javax.crypto.spec.SecretKeySpec;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
+import org.springframework.http.HttpMethod;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.config.annotation.web.configurers.AbstractHttpConfigurer;
@@ -25,8 +26,6 @@ import org.springframework.security.oauth2.jwt.JwtEncoder;
 import org.springframework.security.oauth2.jwt.JwtValidators;
 import org.springframework.security.oauth2.jwt.NimbusJwtDecoder;
 import org.springframework.security.oauth2.jwt.NimbusJwtEncoder;
-import org.springframework.security.oauth2.server.resource.authentication.JwtAuthenticationConverter;
-import org.springframework.security.oauth2.server.resource.authentication.JwtGrantedAuthoritiesConverter;
 import org.springframework.security.web.AuthenticationEntryPoint;
 import org.springframework.security.web.SecurityFilterChain;
 import org.springframework.security.web.access.AccessDeniedHandler;
@@ -54,13 +53,33 @@ public class SecurityConfig {
         "/api/health", "/api/auth/signup", "/api/auth/login", "/api/auth/refresh", "/api/auth/logout", "/error",
     };
 
+    /**
+     * Who may call what, checked top to bottom; the first matching line decides.
+     *
+     *   public URLs and invitation links    anyone
+     *   other /api/auth/** (me, switch)     any logged-in member
+     *   /api/team/invitations/**            ADMIN (lists emails and makes links)
+     *   any other GET                       any member, VIEWER included
+     *   /api/team/**, /api/organization     ADMIN (changes to the team and settings)
+     *   any other /api/** change            ADMIN or ACCOUNTANT
+     *
+     * A new endpoint is covered automatically, by the strictest line that matches it. The role
+     * comes from the database on every request (MembershipCheck).
+     * RoleRulesTest walks every endpoint in the app against this table.
+     */
     @Bean
-    SecurityFilterChain apiSecurity(HttpSecurity http, JwtAuthenticationConverter jwtAuthenticationConverter)
+    SecurityFilterChain apiSecurity(HttpSecurity http, MembershipCheck membershipCheck)
             throws Exception {
         http
                 .authorizeHttpRequests(auth -> auth
                         .requestMatchers(PUBLIC_URLS).permitAll()
-                        .requestMatchers("/api/**").authenticated()
+                        .requestMatchers(HttpMethod.GET, "/api/auth/invitations/*").permitAll()
+                        .requestMatchers(HttpMethod.POST, "/api/auth/invitations/*/accept").permitAll()
+                        .requestMatchers("/api/auth/**").authenticated()
+                        .requestMatchers("/api/team/invitations", "/api/team/invitations/**").hasRole("ADMIN")
+                        .requestMatchers(HttpMethod.GET, "/api/**").authenticated()
+                        .requestMatchers("/api/team/**", "/api/organization").hasRole("ADMIN")
+                        .requestMatchers("/api/**").hasAnyRole("ADMIN", "ACCOUNTANT")
                         .anyRequest().denyAll())
                 // No server-side session: each request proves itself with its token.
                 .sessionManagement(session -> session.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
@@ -70,7 +89,7 @@ public class SecurityConfig {
                 // /api/auth, so a request started by another site never carries it.
                 .csrf(AbstractHttpConfigurer::disable)
                 .oauth2ResourceServer(oauth -> oauth
-                        .jwt(jwt -> jwt.jwtAuthenticationConverter(jwtAuthenticationConverter))
+                        .jwt(jwt -> jwt.jwtAuthenticationConverter(membershipCheck::authenticate))
                         .authenticationEntryPoint(unauthorized())
                         .accessDeniedHandler(forbidden()))
                 .exceptionHandling(errors -> errors
@@ -116,17 +135,6 @@ public class SecurityConfig {
                 JwtValidators.createDefaultWithIssuer(ISSUER),
                 new JwtClaimValidator<Object>(TokenService.ORGANIZATION_CLAIM, Objects::nonNull)));
         return decoder;
-    }
-
-    /** The token's "role" claim (ADMIN, ...) becomes the authority ROLE_ADMIN, for role checks in Phase 7b. */
-    @Bean
-    JwtAuthenticationConverter jwtAuthenticationConverter() {
-        JwtGrantedAuthoritiesConverter roles = new JwtGrantedAuthoritiesConverter();
-        roles.setAuthoritiesClaimName(TokenService.ROLE_CLAIM);
-        roles.setAuthorityPrefix("ROLE_");
-        JwtAuthenticationConverter converter = new JwtAuthenticationConverter();
-        converter.setJwtGrantedAuthoritiesConverter(roles);
-        return converter;
     }
 
     /**

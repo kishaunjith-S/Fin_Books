@@ -9,8 +9,8 @@ Last updated: 2026-12-16 (end of Phase 1)
 | Server | PostgreSQL 18, local Windows service, port 5432 |
 | Database | `fin_books` (UTF8), owned by `finbooks_app` |
 | App login | `finbooks_app` (not a superuser) |
-| Tables | `organizations`, `customers`, `vendors`, `items`, `invoices`, `invoice_items`, `invoice_number_sequences`, `payments`, `payment_allocations`, `expense_categories`, `expenses`, `users`, `organization_members`, `refresh_tokens`, plus `flyway_schema_history` (Flyway's own) |
-| Migrations | V1 to V12 in `backend/src/main/resources/db/migration/` (latest: `V12__create_users.sql`) |
+| Tables | `organizations`, `customers`, `vendors`, `items`, `invoices`, `invoice_items`, `invoice_number_sequences`, `payments`, `payment_allocations`, `expense_categories`, `expenses`, `users`, `organization_members`, `refresh_tokens`, `organization_invitations`, plus `flyway_schema_history` (Flyway's own) |
+| Migrations | V1 to V13 in `backend/src/main/resources/db/migration/` (latest: `V13__create_organization_invitations.sql`) |
 
 Setup script: [setup/create-database.sql](setup/create-database.sql).
 
@@ -292,6 +292,21 @@ Left out: vendor bills, receipt uploads, expenses billed on to customers, recurr
 
 `refresh_tokens`: `user_id` (CASCADE), `organization_id` (CASCADE), `token_hash` CHAR(64) unique (SHA-256 hex, checked by `ck_refresh_tokens_token_hash_format`), `created_at`, `expires_at` (after `created_at`), `revoked_at`. Indexes on `user_id` (revoke all of a user's sessions) and `organization_id`. Old rows are not cleaned up yet.
 
+### organization_invitations (V13)
+
+| Column | Type | Notes |
+|---|---|---|
+| id | BIGINT identity | PK |
+| organization_id | BIGINT | FK CASCADE |
+| email | VARCHAR(254) | trimmed, lower case (checked) |
+| role | VARCHAR(15) | ADMIN / ACCOUNTANT / VIEWER |
+| token_hash | CHAR(64) | SHA-256 hex of the link's token, unique; replaced by "New link" |
+| invited_by | BIGINT | FK users, SET NULL |
+| created_at, expires_at | TIMESTAMPTZ | 7 days |
+| accepted_at, cancelled_at | TIMESTAMPTZ | at most one is set (`ck_organization_invitations_accepted_or_cancelled`) |
+
+Partial unique index `uq_organization_invitations_open_email` on (organization_id, email) `WHERE accepted_at IS NULL AND cancelled_at IS NULL`: one open invitation per email, while used or cancelled ones do not block a new one.
+
 ## 5. Planned tables by phase
 
 | Phase | Tables |
@@ -299,7 +314,7 @@ Left out: vendor bills, receipt uploads, expenses billed on to customers, recurr
 | 3 | `organizations` ✅, `customers` ✅, `vendors` ✅ |
 | 5 | `items` ✅, `invoices` ✅, `invoice_items` ✅, `invoice_number_sequences` ✅ |
 | 6 | `payments` ✅, `payment_allocations` ✅, `expenses` ✅, `expense_categories` ✅ |
-| 7 | `users` ✅, `organization_members` ✅, `refresh_tokens` ✅; invitations (7b) |
+| 7 | `users` ✅, `organization_members` ✅, `refresh_tokens` ✅, `organization_invitations` ✅ |
 | 9 | `accounts` (chart of accounts), `journal_entries`, `journal_lines` |
 
 Each table will be designed here (columns, keys, constraints, indexes, cascade rules) before its entity is written.
