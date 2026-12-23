@@ -1,5 +1,7 @@
 # Fin_Books
 
+[![CI](https://github.com/kishaunjith-S/Fin_Books/actions/workflows/ci.yml/badge.svg)](https://github.com/kishaunjith-S/Fin_Books/actions/workflows/ci.yml)
+
 A full-stack accounting and financial management app inspired by Zoho Books, built to learn Spring Boot and React properly: invoicing with GST, payments, expenses, reports and, later, double-entry bookkeeping.
 
 ## Tech stack
@@ -88,6 +90,16 @@ npm run dev
 Tests: `npm test` (Vitest, no backend needed: the API is mocked). Lint: `npm run lint`.
 
 Open http://localhost:5173. Start the backend first: the dashboard shows its status and the screens load their data from it. During development Vite forwards every `/api/...` request to Spring Boot on port 8080 (see `frontend/vite.config.js`).
+
+## Continuous integration
+
+Every push to `main` and every pull request runs [.github/workflows/ci.yml](.github/workflows/ci.yml) on GitHub Actions, in three parallel jobs:
+
+- **No secrets committed:** fails if any `.env` file (other than `.env.example`) is tracked by git.
+- **Backend:** Java 21 with a throwaway PostgreSQL 18; Flyway builds the schema from V1, then `./mvnw test` runs every test.
+- **Frontend:** `npm ci`, then lint, tests and a production build.
+
+The results show as ✓ or ✗ next to each commit on GitHub, and the badge above shows the latest run on `main`. There is no deployment step yet: that comes with Phase 10.
 
 ## Status
 

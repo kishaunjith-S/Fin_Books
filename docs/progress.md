@@ -130,6 +130,8 @@ Last updated: 2026-12-23
 
 ## Testing status
 
+GitHub Actions ([.github/workflows/ci.yml](../.github/workflows/ci.yml)) runs the backend suite against a fresh PostgreSQL 18, the frontend lint, tests and build, and a check that no `.env` file is tracked, on every push to `main` and every pull request.
+
 | Area | Tests | Status |
 |---|---|---|
 | Backend | `FinBooksApplicationTests` (context loads, needs PostgreSQL) | ✅ 1/1 passing |
