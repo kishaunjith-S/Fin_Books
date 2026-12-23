@@ -1,9 +1,12 @@
+import tailwindcss from '@tailwindcss/vite'
 import react from '@vitejs/plugin-react'
 import { defineConfig } from 'vite'
 
 // https://vite.dev/config/
 export default defineConfig({
-  plugins: [react()],
+  // tailwindcss() scans the source files for class names like "bg-white"
+  // and generates only the CSS those classes need.
+  plugins: [react(), tailwindcss()],
   server: {
     port: 5173,
     // During development, the browser only talks to Vite (localhost:5173).

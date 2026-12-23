@@ -17,7 +17,7 @@ Fin_Books is three programs that talk over the network:
 
 | Part | Technology | Dev address |
 |---|---|---|
-| Frontend | React 19, Vite, Axios | http://localhost:5173 |
+| Frontend | React 19, Vite, React Router, Tailwind CSS, Axios | http://localhost:5173 |
 | Backend | Java 21, Spring Boot 4.2, Maven | http://localhost:8080 |
 | Database | PostgreSQL 18, Flyway, Hibernate (JPA) | localhost:5432, database `fin_books` |
 
@@ -105,15 +105,23 @@ Flyway owns the schema: every change is a versioned SQL file in `backend/src/mai
 
 ```
 frontend/src/
-├── main.jsx       mounts <App/>
-├── App.jsx        currently: backend status card
+├── main.jsx                  mounts <App/> inside <BrowserRouter>
+├── App.jsx                   route table: URL → page
+├── index.css                 Tailwind import + @theme colour tokens
 ├── api/
-│   └── client.js  shared Axios instance (baseURL /api); JWT interceptor goes here in Phase 7
-├── components/    shared UI (Table, Modal, ...)          Phase 4
-├── layouts/       sidebar + top bar                       Phase 4
-├── features/      one folder per feature (customers/, invoices/, ...)
-└── routes/        React Router setup                      Phase 4
+│   ├── client.js             shared Axios instance (baseURL /api); JWT interceptor goes here in Phase 7
+│   ├── errors.js             Problem Details → message for the user
+│   └── customers.js          one file of API functions per backend module
+├── components/
+│   └── layout/               AppLayout (frame + <Outlet/>), Sidebar
+├── hooks/                    reusable hooks (useDebouncedValue)
+└── pages/                    one component per screen; folders per module (customers/, ...)
 ```
+
+Conventions:
+- Pages never call Axios directly; they call functions in `api/`.
+- List filters and the current page live in the URL query string (`useSearchParams`), so a view survives a refresh and can be shared.
+- Styling is Tailwind utility classes only; shared colours are tokens in `@theme`.
 
 ## 9. Local development
 

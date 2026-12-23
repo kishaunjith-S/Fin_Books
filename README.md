@@ -8,7 +8,7 @@ A full-stack accounting and financial management app inspired by Zoho Books, bui
 |---|---|
 | Backend | Java 21, Spring Boot 4.2, Maven |
 | Database | PostgreSQL 18, Spring Data JPA (Hibernate), Flyway |
-| Frontend | React 19, Vite, Axios (Tailwind CSS and React Router planned) |
+| Frontend | React 19, Vite, React Router, Tailwind CSS, Axios |
 
 The backend is a **modular monolith**: one deployable application, split into feature modules (`customer`, `invoice`, `payment`, ...) under `com.finbooks`.
 
@@ -85,8 +85,8 @@ npm install
 npm run dev
 ```
 
-Open http://localhost:5173. The page shows the backend status, so start the backend first. During development Vite forwards every `/api/...` request to Spring Boot on port 8080 (see `frontend/vite.config.js`).
+Open http://localhost:5173. Start the backend first: the dashboard shows its status and the screens load their data from it. During development Vite forwards every `/api/...` request to Spring Boot on port 8080 (see `frontend/vite.config.js`).
 
 ## Status
 
-Phase 1 (Foundation): Spring Boot backend with a health check, connected to PostgreSQL through Flyway; React frontend calling the backend through the Vite dev proxy.
+Phases 1–3 done (foundation, Spring Boot fundamentals, organization/customer/vendor APIs). Phase 4 in progress: app layout and the customer list screen are built. Details in [docs/progress.md](docs/progress.md).

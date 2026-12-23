@@ -8,8 +8,9 @@ Last updated: 2026-12-16
 |---|---|
 | Phase | **3: Organizations, customers, vendors, complete** |
 | Done in Phase 3 | Organization profile; Customer and Vendor modules (CRUD, search, filters, pagination, activate/deactivate, delete) |
-| Next phase | 4: Frontend foundation |
-| Exact next step | To be confirmed: add React Router and Tailwind CSS, build the app shell (sidebar + top bar), then the customer list screen backed by `GET /api/customers` |
+| Current phase | **4: Frontend foundation, in progress** |
+| Done in Phase 4 | React Router, Tailwind CSS, app layout (sidebar + top bar), customer list screen (search, type/status filters, paging, filters in the URL) |
+| Exact next step | To be confirmed: customer create/edit form, then the vendor screens |
 
 ## Roadmap
 
@@ -18,7 +19,7 @@ Last updated: 2026-12-16
 | 1 | Foundation | ✅ Complete |
 | 2 | Spring Boot fundamentals (DI, layers, DTOs, exceptions, validation) | ✅ Complete (practised through the Organization and Customer modules) |
 | 3 | Organizations, customers, vendors | ✅ Complete |
-| 4 | Frontend foundation (routing, layout, Tailwind, customer/vendor screens) | ⏳ Next |
+| 4 | Frontend foundation (routing, layout, Tailwind, customer/vendor screens) | ⏳ In progress: layout ✅, customer list ✅ |
 | 5 | Invoicing (items, GST, numbering, PDF) | Not started |
 | 6 | Payments and expenses | Not started |
 | 7 | Authentication and security (JWT, roles, organization isolation) | Not started |
@@ -55,7 +56,8 @@ Last updated: 2026-12-16
 | `customers` table (V3): FK to organizations with RESTRICT, per-organization unique name (case-insensitive index) and GSTIN, format checks | Flyway applied v3; Hibernate `validate` passes; repository test proves the database rejects a duplicate name | (customer commit) |
 | Customer entity (`@ManyToOne` LAZY organization, enum, `@PrePersist`/`@PreUpdate`), repository, search specifications | 9 `@DataJpaTest` tests against PostgreSQL (isolation, search, filters, paging, constraints) | (customer commit) |
 | `CustomerService` + `CustomerController`: list/get/create/update/activate/deactivate/delete; `PageResponse`; `BadRequestException` (400) and database-constraint → 409 mapping | 9 Mockito service tests + 7 controller tests; live: 201 + Location, 409 duplicate, search, paging, 400 bad sort, 404, deactivate/activate, 204 delete | `4ec736a` |
-| `vendors` table (V4) and Vendor module (entity, repository, specifications, DTOs, service, controller) | 9 service + 6 controller + 8 repository tests; live: 201 + Location, 409 duplicate name (case-insensitive), search by contact person, 400 validation and bad sort, deactivate + filter, 204 delete then 404 | (vendor commit) |
+| `vendors` table (V4) and Vendor module (entity, repository, specifications, DTOs, service, controller) | 9 service + 6 controller + 8 repository tests; live: 201 + Location, 409 duplicate name (case-insensitive), search by contact person, 400 validation and bad sort, deactivate + filter, 204 delete then 404 | `ad7fb42` |
+| React Router + Tailwind, app layout, customer list screen | browser: list loads, search updates `?search=`, filters restored from the URL, empty state, 404 page, no console errors; lint + build pass | (Phase 4 layout commit) |
 
 ## Dependencies introduced
 
@@ -71,6 +73,8 @@ Last updated: 2026-12-16
 | frontend | vite, @vitejs/plugin-react | dev server and build |
 | frontend | axios | HTTP client with interceptors |
 | frontend | oxlint (dev) | linter |
+| frontend | react-router | URL → page routing, links, query-string state |
+| frontend | tailwindcss, @tailwindcss/vite (dev) | utility-class styling, generated at build time |
 
 ## Known issues and technical debt
 
@@ -79,7 +83,7 @@ Last updated: 2026-12-16
 | `FinBooksApplicationTests`, `CustomerRepositoryTest` and `VendorRepositoryTest` use the development database (PostgreSQL must be running; migrations are applied to `fin_books`). Repository tests roll back their rows, but identity ids they used are not reused | Separate `fin_books_test` database or Testcontainers |
 | No check that a GSTIN's first two digits match the organization's `state_code` | Add as a business rule when GST logic arrives in Phase 5 |
 | Mockito "self-attaching" warning when running tests | Configure Mockito as a Java agent when Mockito tests are added |
-| Plain CSS in `frontend/src/index.css` | Replaced by Tailwind CSS in Phase 4 |
+| No frontend tests yet | Add Vitest + React Testing Library once forms exist |
 | No CORS configuration (dev proxy only) | Needed only if frontend and backend are deployed on different domains |
 | `.env` is found relative to the start folder, so the backend must start from `backend/` | Accepted; documented in the README |
 
