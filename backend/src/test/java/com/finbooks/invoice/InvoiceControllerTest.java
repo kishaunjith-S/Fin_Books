@@ -75,6 +75,39 @@ class InvoiceControllerTest {
     }
 
     @Test
+    void previewReturns200WithoutALocationBecauseNothingIsCreated() {
+        when(invoiceService.previewInvoice(any())).thenReturn(draft);
+
+        MvcTestResult result = mvc.post().uri("/api/invoices/preview")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("""
+                        {"customerId": 75, "invoiceDate": "2026-12-23",
+                         "lines": [{"itemId": 5, "quantity": 100}]}
+                        """)
+                .exchange();
+
+        assertThat(result).hasStatus(HttpStatus.OK).doesNotContainHeader("Location");
+        assertThat(result).bodyJson().extractingPath("$.total").isEqualTo(1475.00);
+        verify(invoiceService, never()).createInvoice(any());
+    }
+
+    @Test
+    void previewIsValidatedLikeSaving() {
+        MvcTestResult result = mvc.post().uri("/api/invoices/preview")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("""
+                        {"customerId": 75, "invoiceDate": "2026-12-23",
+                         "lines": [{"itemId": 5, "quantity": 0}]}
+                        """)
+                .exchange();
+
+        assertThat(result).hasStatus(HttpStatus.BAD_REQUEST);
+        assertThat(result).bodyJson().extractingPath("$.fieldErrors['lines[0].quantity']")
+                .isEqualTo("must be greater than 0");
+        verify(invoiceService, never()).previewInvoice(any());
+    }
+
+    @Test
     void invalidLinesAreReportedByTheirPosition() {
         MvcTestResult result = mvc.post().uri("/api/invoices")
                 .contentType(MediaType.APPLICATION_JSON)

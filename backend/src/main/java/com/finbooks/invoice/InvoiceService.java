@@ -94,6 +94,19 @@ public class InvoiceService {
         return InvoiceResponse.from(invoiceRepository.save(invoice));
     }
 
+    /**
+     * Works out a draft exactly as saving would (same customer, item and GST rules), but
+     * never saves it: the invoice object is never handed to the repository, so it stays a
+     * plain Java object that is thrown away after the response. The editor calls this while
+     * the user types, so its totals always match what will be stored.
+     */
+    @Transactional(readOnly = true)
+    public InvoiceResponse previewInvoice(InvoiceRequest request) {
+        Invoice invoice = new Invoice(organizationService.getCurrentOrganizationReference());
+        fillDraft(invoice, request);
+        return InvoiceResponse.from(invoice);
+    }
+
     @Transactional
     public InvoiceResponse updateInvoice(Long id, InvoiceRequest request) {
         Invoice invoice = findInvoiceForUpdate(id);

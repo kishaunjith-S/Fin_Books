@@ -54,6 +54,12 @@ public class InvoiceController {
         return ResponseEntity.created(URI.create("/api/invoices/" + created.id())).body(created);
     }
 
+    /** POST /api/invoices/preview: the draft's lines and totals, worked out but not saved. */
+    @PostMapping("/preview")
+    public InvoiceResponse previewInvoice(@Valid @RequestBody InvoiceRequest request) {
+        return invoiceService.previewInvoice(request);
+    }
+
     @PutMapping("/{id}")
     public InvoiceResponse updateInvoice(@PathVariable Long id, @Valid @RequestBody InvoiceRequest request) {
         return invoiceService.updateInvoice(id, request);

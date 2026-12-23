@@ -39,7 +39,7 @@ backend/src/main/java/com/finbooks/
 ├── customer/                  CRUD, search, filters, paging         ✅ built
 ├── vendor/                    CRUD, search, paging                  ✅ built
 ├── item/                      goods/services, HSN/SAC, price, GST rate ✅ built
-├── invoice/                   drafts, GST rules, issue/void       🔄 API built
+├── invoice/                   drafts, GST rules, issue/void       ✅ API + screens (PDF next)
 ├── payment/  expense/
 ├── accounting/                chart of accounts, journals        Phase 9
 └── reports/
@@ -79,7 +79,7 @@ In development the browser only talks to Vite. Vite forwards every `/api/*` requ
 | Concern | Frontend | Backend |
 |---|---|---|
 | Validation | instant feedback | enforces every rule again |
-| Money, GST, totals | live preview only | calculates with `BigDecimal`; ignores client totals |
+| Money, GST, totals | shows the backend's preview (`POST /api/invoices/preview`); never calculates tax itself | calculates with `BigDecimal`; ignores client totals |
 | Invoice numbers, status changes | display | generates and enforces |
 | Organization | never decides | taken from the logged-in user's token |
 | Permissions | hides menus | rejects with 403 |
@@ -114,16 +114,19 @@ frontend/src/
 │   ├── errors.js             Problem Details → message for the user
 │   ├── customers.js          one file of API functions per backend module
 │   ├── vendors.js
-│   └── items.js
+│   ├── items.js
+│   ├── invoices.js          includes previewInvoice (totals without saving) and issue/void
+│   └── organization.js
 ├── components/
 │   ├── layout/               AppLayout (frame + <Outlet/>), Sidebar
 │   ├── form/                 FormField, StateSelect, RecordFormLayout (+ FormSection)
 │   ├── list/                 ListPageHeader, Pagination, shared table/filter classes
 │   ├── Alert.jsx
-│   └── StatusBadge.jsx
+│   ├── StatusBadge.jsx
+│   └── InvoiceStatusBadge.jsx  Draft/Issued/Paid/Void, or Overdue (worked out, not stored)
 ├── constants/                fixed reference data (GST state codes, offered GST rates)
-├── hooks/                    usePagedList (URL filters + fetch + paging), useRecordForm (load/validate/save/delete), useDebouncedValue
-├── utils/                    validation.js (shared contact checks, API → form values), money.js (₹ formatting)
+├── hooks/                    usePagedList (URL filters + fetch + paging), useRecordForm (load/validate/save/delete), useInvoiceForm (lines, live preview, save/issue/delete), useDebouncedValue
+├── utils/                    validation.js (shared contact checks, API → form values), money.js (₹ formatting), dates.js (ISO dates, never shifted by time zone)
 └── pages/                    one component per screen; folders per module (customers/, ...)
 ```
 
@@ -135,6 +138,8 @@ Conventions:
 - Create and edit share one form page (`/customers/new`, `/customers/:id`).
 - A new record screen = an API file, a `xxxForm.js` (empty values, validator, API map, optional `toRequest`) and two thin pages using `usePagedList` / `useRecordForm` (pass `nameOf` if the record has no `displayName`).
 - Money is sent to the backend as text (`"12.50"`), never as a JavaScript number, so it reaches `BigDecimal` exactly.
+- Tax is calculated in one place, the backend. The invoice editor sends the draft to `POST /api/invoices/preview` 0.4 s after typing stops (an older request is cancelled), so the totals on screen are exactly what saving will store.
+- `/invoices/:id` opens a draft in the editor and anything else in the read-only view: an issued invoice never changes. `print:` classes hide the app frame when printing.
 
 ## 9. Local development
 

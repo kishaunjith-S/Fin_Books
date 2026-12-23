@@ -5,6 +5,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
 import java.math.BigDecimal;
@@ -133,6 +134,24 @@ class InvoiceServiceTest {
         assertThat(invoice.sgstAmount()).isEqualByComparingTo("112.50");
         assertThat(invoice.igstAmount()).isEqualByComparingTo("0");
         assertThat(invoice.total()).isEqualByComparingTo("1475.00");
+    }
+
+    @Test
+    void previewCalculatesLikeSavingButNeverTouchesTheRepository() {
+        when(organizationService.getCurrentOrganizationReference()).thenReturn(organization);
+        when(organizationService.getCurrentOrganization()).thenReturn(REGISTERED);
+        when(customerService.getCustomerForInvoice(75L)).thenReturn(acme);
+        when(itemService.getItemForInvoice(5L)).thenReturn(pen);
+
+        InvoiceResponse preview = invoiceService.previewInvoice(request(null, null, itemLine(5L, "100")));
+
+        // The same figures as createCopiesCustomerAndItem... above: one calculation, two uses.
+        assertThat(preview.id()).isNull();
+        assertThat(preview.status()).isEqualTo(InvoiceStatus.DRAFT);
+        assertThat(preview.lines().getFirst().name()).isEqualTo("Ball Pen");
+        assertThat(preview.cgstAmount()).isEqualByComparingTo("112.50");
+        assertThat(preview.total()).isEqualByComparingTo("1475.00");
+        verifyNoInteractions(invoiceRepository, numberGenerator);
     }
 
     @Test

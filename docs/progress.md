@@ -11,8 +11,8 @@ Last updated: 2026-12-23
 | Phase 4 | **Frontend foundation, complete** |
 | Done in Phase 4 | React Router, Tailwind CSS, app layout (sidebar + top bar), customer list screen (search, type/status filters, paging, filters in the URL), customer create/edit form (client + server validation, activate/deactivate, delete), vendor list and form screens on shared hooks, frontend tests (Vitest + React Testing Library) |
 | Phase 5 | **Invoicing, in progress** |
-| Done in Phase 5 | Items (table, API, screens); invoice tables (V6) and draft invoices API with server-side GST; invoice numbering (V7): issue and void; GST rules (V8) |
-| Exact next step | To be confirmed: invoice screens: list, draft editor with item picker and line totals, issue and void buttons |
+| Done in Phase 5 | Items (table, API, screens); invoice tables (V6) and draft invoices API with server-side GST; invoice numbering (V7): issue and void; GST rules (V8); invoice screens (list, draft editor with live totals, issued view with void and print) |
+| Exact next step | To be confirmed: invoice PDF (download the issued invoice as a PDF file) |
 
 ## Roadmap
 
@@ -22,7 +22,7 @@ Last updated: 2026-12-23
 | 2 | Spring Boot fundamentals (DI, layers, DTOs, exceptions, validation) | ✅ Complete (practised through the Organization and Customer modules) |
 | 3 | Organizations, customers, vendors | ✅ Complete |
 | 4 | Frontend foundation (routing, layout, Tailwind, customer/vendor screens) | ✅ Complete |
-| 5 | Invoicing (items, GST, numbering, PDF) | 🔄 In progress (items, invoice API with numbering done) |
+| 5 | Invoicing (items, GST, numbering, PDF) | 🔄 In progress (items, invoice API, numbering, GST rules and screens done; PDF next) |
 | 6 | Payments and expenses | Not started |
 | 7 | Authentication and security (JWT, roles, organization isolation) | Not started |
 | 8 | Dashboard and reports | Not started |
@@ -74,7 +74,8 @@ Last updated: 2026-12-23
 | `invoices` + `invoice_items` tables (V6): statuses, number only when issued, copied customer/item details, stored totals with add-up and CGST/SGST-or-IGST checks, deferred unique line numbers, foreign-key indexes | Flyway applied v6; Hibernate `validate` passes; 7 repository tests (lines saved in order, lines replaced, cascade delete, invoiced customer and item cannot be deleted, bad totals and numbered draft rejected) | (this commit) |
 | `GstCalculator` (per-line CGST + SGST or IGST, HALF_UP to the paisa) and draft invoice API `/api/invoices` (list, get, create, update, delete; lines default from the item; inactive customer/item and due date before invoice date rejected) | 7 calculator tests written first; 11 service + 6 controller tests; live: draft with item, overridden and one-off lines, CGST + SGST, edit to another state → IGST, deleting the invoiced customer → 409 | `639ac79` |
 | Invoice numbering (V7): `invoice_number_sequences` counter locked with `SELECT … FOR UPDATE`, invoice row locked for every change, `POST /api/invoices/{id}/issue` and `/void`, `issued_at` / `voided_at` with checks | 7 new service + 2 controller + 3 repository tests; `InvoiceIssueConcurrencyTest` (8 drafts issued at once get INV-000001…8; one draft issued twice at once is issued once); removing either lock was checked to make it fail; live: issue → INV-000001, re-issue/edit/delete → 409, void a draft → 409, issue + void → VOID keeps INV-000002 | `9d54193` |
-| GST rules (V8): seller GSTIN/state copied onto invoices, no GST without a GSTIN (line rate 0, database check), stale draft cannot be issued (409); `@GstinMatchesState` custom constraint + database checks for organizations, customers, vendors; frontend check in `validateContact`. Demo Company given sample GSTIN `29AAAAA0000A1Z5` | 4 validator + 2 service + 1 controller + 2 repository tests and 1 frontend test; removing the 0% rule was checked to fail its test; live: customer and organization with another state's GSTIN → 400 on `gstin`, unregistered draft → no tax, stale draft issue → 409 | (this commit) |
+| GST rules (V8): seller GSTIN/state copied onto invoices, no GST without a GSTIN (line rate 0, database check), stale draft cannot be issued (409); `@GstinMatchesState` custom constraint + database checks for organizations, customers, vendors; frontend check in `validateContact`. Demo Company given sample GSTIN `29AAAAA0000A1Z5` | 4 validator + 2 service + 1 controller + 2 repository tests and 1 frontend test; removing the 0% rule was checked to fail its test; live: customer and organization with another state's GSTIN → 400 on `gstin`, unregistered draft → no tax, stale draft issue → 409 | `8c222fb` |
+| Invoice screens: `POST /api/invoices/preview` (works out a draft like saving, saves nothing); invoice list (Draft #id until issued, Overdue badge worked out in the browser); draft editor (`useInvoiceForm`: item and customer pickers fill the line, place of supply and due date; live totals from the preview, debounced and cancelled when out of date; line errors by position); issued view laid out as a tax invoice (CGST/SGST or IGST columns, Void with confirmation, Print without the app frame) | 1 service + 2 controller tests (removing the "never saves" rule was checked to fail); 7 form-logic + 6 page + 1 list frontend tests (sending previews while the form is invalid was checked to fail); browser: new invoice with an item and a one-off line, Karnataka → CGST + SGST, Maharashtra → IGST ₹45,045.00 on ₹2,50,250.00, saved as draft, reopened, issued as INV-000003, voided | (this commit) |
 
 ## Dependencies introduced
 
@@ -100,6 +101,9 @@ Last updated: 2026-12-23
 |---|---|
 | `FinBooksApplicationTests` and the customer, vendor, item and invoice repository tests use the development database (PostgreSQL must be running; migrations are applied to `fin_books`). Repository tests roll back their rows, but identity ids they used are not reused | Separate `fin_books_test` database or Testcontainers |
 | Deleting an item or customer used on invoices returns the generic 409 "This change conflicts with existing data." | Give a specific message when invoices exist |
+| The invoice pickers list only the first 100 active customers and items | Searchable picker that asks the backend as you type |
+| The issued invoice shows the organization's current name (only its GSTIN and state are copied onto the invoice) | Copy the seller name and address onto the invoice with the PDF work |
+| Printing the invoice view was not checked on paper (the print styles were not tested) | Check with the PDF step |
 | Mockito "self-attaching" warning when running tests | Configure Mockito as a Java agent when Mockito tests are added |
 | Customer pages have no tests of their own | They use the same hooks and components as the vendor pages, which are tested; add customer-specific tests if their behaviour diverges |
 | No CORS configuration (dev proxy only) | Needed only if frontend and backend are deployed on different domains |
@@ -118,8 +122,8 @@ Last updated: 2026-12-23
 | Backend | `CustomerRepositoryTest` (`@DataJpaTest`, real PostgreSQL, rolled back) | ✅ 9/9 passing |
 | Backend | `VendorServiceTest`, `VendorControllerTest`, `VendorRepositoryTest` | ✅ 9 + 7 + 8 passing |
 | Backend | `ItemServiceTest`, `ItemControllerTest`, `ItemRepositoryTest` | ✅ 12 + 6 + 12 passing |
-| Backend | `GstCalculatorTest`, `InvoiceServiceTest`, `InvoiceControllerTest`, `InvoiceRepositoryTest` | ✅ 7 + 20 + 8 + 12 passing |
+| Backend | `GstCalculatorTest`, `InvoiceServiceTest`, `InvoiceControllerTest`, `InvoiceRepositoryTest` | ✅ 7 + 21 + 10 + 12 passing |
 | Backend | `GstinMatchesStateValidatorTest` (plain Bean Validation, no Spring) | ✅ 4/4 passing |
 | Backend | `InvoiceIssueConcurrencyTest` (`@SpringBootTest`, real commits, own organization, cleans up) | ✅ 2/2 passing |
-| **Backend total** | | **✅ 148/148** |
-| Frontend | validation, Pagination, vendor list/form, item form logic, item list/form (`npm test`) | ✅ 40/40 passing |
+| **Backend total** | | **✅ 151/151** |
+| Frontend | validation, Pagination, vendor list/form, item form logic, item list/form, invoice form logic, invoice list, invoice editor and view (`npm test`) | ✅ 54/54 passing |
