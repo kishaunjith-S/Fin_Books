@@ -1,0 +1,137 @@
+package com.finbooks.ledger;
+
+import java.math.BigDecimal;
+import java.math.RoundingMode;
+import java.time.Clock;
+import java.time.LocalDate;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Map;
+import java.util.function.Function;
+import java.util.stream.Collectors;
+
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+import com.finbooks.common.exception.BadRequestException;
+import com.finbooks.common.exception.ResourceNotFoundException;
+import com.finbooks.common.time.IndianDates;
+import com.finbooks.ledger.LedgerModels.AccountBalance;
+import com.finbooks.ledger.LedgerModels.AccountLedgerResponse;
+import com.finbooks.ledger.LedgerModels.AccountsResponse;
+import com.finbooks.ledger.LedgerModels.LedgerLine;
+import com.finbooks.ledger.LedgerModels.TrialBalanceResponse;
+import com.finbooks.ledger.LedgerModels.TrialBalanceRow;
+import com.finbooks.ledger.LedgerQueries.Totals;
+import com.finbooks.organization.CurrentOrganizationProvider;
+
+/** The chart of accounts with balances, one account's ledger, and the trial balance. Read-only. */
+@Service
+public class LedgerReadService {
+
+    private static final BigDecimal ZERO = new BigDecimal("0.00");
+    private static final int MAX_YEARS = 5;
+
+    private final AccountRepository accountRepository;
+    private final LedgerQueries ledgerQueries;
+    private final CurrentOrganizationProvider currentOrganizationProvider;
+    private final Clock clock;
+
+    public LedgerReadService(AccountRepository accountRepository, LedgerQueries ledgerQueries,
+            CurrentOrganizationProvider currentOrganizationProvider, Clock clock) {
+        this.accountRepository = accountRepository;
+        this.ledgerQueries = ledgerQueries;
+        this.currentOrganizationProvider = currentOrganizationProvider;
+        this.clock = clock;
+    }
+
+    /** Every account by code, with its balance as of asOf (today if null). */
+    @Transactional(readOnly = true)
+    public AccountsResponse accounts(LocalDate asOf) {
+        LocalDate date = asOf == null ? IndianDates.today(clock) : asOf;
+        return new AccountsResponse(date, balances(date));
+    }
+
+    /** One account's lines in a period, with the balance before, after each line, and at the end. */
+    @Transactional(readOnly = true)
+    public AccountLedgerResponse accountLedger(Long accountId, LocalDate from, LocalDate to) {
+        if (from.isAfter(to)) {
+            throw new BadRequestException("'from' must not be after 'to'");
+        }
+        if (from.plusYears(MAX_YEARS).isBefore(to)) {
+            throw new BadRequestException("A ledger can cover at most " + MAX_YEARS + " years");
+        }
+        Long org = organizationId();
+        Account account = accountRepository.findByIdAndOrganizationId(accountId, org)
+                .orElseThrow(() -> new ResourceNotFoundException("Account", accountId));
+
+        Totals before = ledgerQueries.totalsBefore(org, accountId, from);
+        BigDecimal opening = normalBalance(account.getType(), before.debits(), before.credits());
+        BigDecimal running = opening;
+        List<LedgerLine> lines = new ArrayList<>();
+        for (LedgerLine line : ledgerQueries.lines(org, accountId, from, to)) {
+            running = running.add(normalBalance(account.getType(), line.debit(), line.credit()));
+            lines.add(new LedgerLine(line.entryId(), line.date(), line.kind(), line.sourceId(), line.description(),
+                    line.reversed(), line.debit(), line.credit(), running));
+        }
+        AccountBalance summary = balanceOf(account, sum(lines, LedgerLine::debit), sum(lines, LedgerLine::credit),
+                running.subtract(opening));
+        return new AccountLedgerResponse(summary, from, to, money(opening), lines, money(running));
+    }
+
+    /**
+     * Every account with a balance, its net amount in the debit or credit column. The two
+     * column totals are always equal: each entry adds as much to one as to the other.
+     */
+    @Transactional(readOnly = true)
+    public TrialBalanceResponse trialBalance(LocalDate asOf) {
+        LocalDate date = asOf == null ? IndianDates.today(clock) : asOf;
+        List<TrialBalanceRow> rows = balances(date).stream()
+                .filter(b -> b.debits().compareTo(b.credits()) != 0)
+                .map(b -> {
+                    BigDecimal net = b.debits().subtract(b.credits());
+                    return new TrialBalanceRow(b.id(), b.code(), b.name(), b.type(),
+                            net.signum() > 0 ? money(net) : ZERO, net.signum() < 0 ? money(net.negate()) : ZERO);
+                })
+                .toList();
+        return new TrialBalanceResponse(date, rows, money(sum(rows, TrialBalanceRow::debit)),
+                money(sum(rows, TrialBalanceRow::credit)));
+    }
+
+    // --- helpers ---
+
+    private List<AccountBalance> balances(LocalDate asOf) {
+        Long org = organizationId();
+        Map<Long, Totals> totals = ledgerQueries.totalsAsOf(org, asOf).stream()
+                .collect(Collectors.toMap(Totals::accountId, Function.identity()));
+        return accountRepository.findByOrganizationIdOrderByCodeAsc(org).stream()
+                .map(account -> {
+                    Totals t = totals.get(account.getId());
+                    return balanceOf(account, t.debits(), t.credits(),
+                            normalBalance(account.getType(), t.debits(), t.credits()));
+                })
+                .toList();
+    }
+
+    private static AccountBalance balanceOf(Account account, BigDecimal debits, BigDecimal credits, BigDecimal balance) {
+        return new AccountBalance(account.getId(), account.getCode(), account.getName(), account.getType(),
+                account.getSystemKey(), account.isActive(), money(debits), money(credits), money(balance));
+    }
+
+    /** Debits minus credits for assets and expenses; credits minus debits for the rest. */
+    static BigDecimal normalBalance(AccountType type, BigDecimal debits, BigDecimal credits) {
+        return type.isDebitNormal() ? debits.subtract(credits) : credits.subtract(debits);
+    }
+
+    private static <T> BigDecimal sum(List<T> rows, Function<T, BigDecimal> field) {
+        return rows.stream().map(field).reduce(BigDecimal.ZERO, BigDecimal::add);
+    }
+
+    private static BigDecimal money(BigDecimal value) {
+        return value.setScale(2, RoundingMode.UNNECESSARY);
+    }
+
+    private Long organizationId() {
+        return currentOrganizationProvider.getCurrentOrganizationId();
+    }
+}

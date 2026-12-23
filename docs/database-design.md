@@ -1,6 +1,6 @@
 # Fin_Books Database Design
 
-Last updated: 2026-12-16 (end of Phase 1)
+Last updated: 2026-12-23 (Phase 9a)
 
 ## 1. Current state
 
@@ -9,8 +9,8 @@ Last updated: 2026-12-16 (end of Phase 1)
 | Server | PostgreSQL 18, local Windows service, port 5432 |
 | Database | `fin_books` (UTF8), owned by `finbooks_app` |
 | App login | `finbooks_app` (not a superuser) |
-| Tables | `organizations`, `customers`, `vendors`, `items`, `invoices`, `invoice_items`, `invoice_number_sequences`, `payments`, `payment_allocations`, `expense_categories`, `expenses`, `users`, `organization_members`, `refresh_tokens`, `organization_invitations`, plus `flyway_schema_history` (Flyway's own) |
-| Migrations | V1 to V13 in `backend/src/main/resources/db/migration/` (latest: `V13__create_organization_invitations.sql`) |
+| Tables | `organizations`, `customers`, `vendors`, `items`, `invoices`, `invoice_items`, `invoice_number_sequences`, `payments`, `payment_allocations`, `expense_categories`, `expenses`, `users`, `organization_members`, `refresh_tokens`, `organization_invitations`, `accounts`, `journal_entries`, `journal_lines`, plus `flyway_schema_history` (Flyway's own) |
+| Migrations | V1 to V14 in `backend/src/main/resources/db/migration/` (latest: `V14__create_ledger.sql`) |
 
 Setup script: [setup/create-database.sql](setup/create-database.sql).
 
@@ -307,6 +307,58 @@ Left out: vendor bills, receipt uploads, expenses billed on to customers, recurr
 
 Partial unique index `uq_organization_invitations_open_email` on (organization_id, email) `WHERE accepted_at IS NULL AND cancelled_at IS NULL`: one open invitation per email, while used or cancelled ones do not block a new one.
 
+### accounts, journal_entries and journal_lines (V14)
+
+The double-entry ledger ([ADR 011](decisions/011-double-entry-ledger.md)).
+
+**accounts**
+
+| Column | Type | Notes |
+|---|---|---|
+| id | BIGINT identity | PK; also UNIQUE (id, organization_id) for the lines' composite FK |
+| organization_id | BIGINT | FK RESTRICT |
+| code | VARCHAR(10) | 3-10 digits, unique per organization |
+| name | VARCHAR(100) | not blank |
+| type | VARCHAR(10) | ASSET / LIABILITY / EQUITY / INCOME / EXPENSE |
+| system_key | VARCHAR(20) | CASH, BANK, RECEIVABLE, INPUT_/OUTPUT_ CGST/SGST/IGST, OWNER_CAPITAL, SALES; unique per organization; NULL for other accounts |
+| expense_category_id | BIGINT | FK RESTRICT, unique: the category's expense account (must be EXPENSE and not a system account) |
+| active | BOOLEAN | |
+| created_at | TIMESTAMPTZ | |
+
+**journal_entries**
+
+| Column | Type | Notes |
+|---|---|---|
+| id | BIGINT identity | PK; also UNIQUE (id, organization_id) |
+| organization_id | BIGINT | FK RESTRICT |
+| entry_date | DATE | a reversal has the date of the entry it reverses |
+| kind | VARCHAR(20) | INVOICE_ISSUED / INVOICE_VOIDED / PAYMENT_RECEIVED / PAYMENT_DELETED / EXPENSE_RECORDED / EXPENSE_REVERSED / MANUAL |
+| source_id | BIGINT | the invoice, payment or expense; no FK (deleted records keep their history); NULL exactly for MANUAL |
+| description | VARCHAR(200) | |
+| reverses_entry_id | BIGINT | FK to journal_entries; set exactly on the three reversal kinds; unique (an entry is reversed at most once) |
+| created_at | TIMESTAMPTZ | when it was posted |
+
+Indexes: (organization_id, entry_date) for reports; (organization_id, kind, source_id) to find a record's entry.
+
+**journal_lines**
+
+| Column | Type | Notes |
+|---|---|---|
+| id | BIGINT identity | PK |
+| journal_entry_id, organization_id | BIGINT | composite FK to journal_entries (id, organization_id) |
+| line_number | SMALLINT | > 0, unique per entry |
+| account_id | BIGINT | composite FK (account_id, organization_id) to accounts: a line cannot use another organization's account |
+| debit, credit | NUMERIC(15,2) | exactly one of them above zero, the other zero |
+
+Index: account_id (account ledgers and balances).
+
+**Guards (triggers):**
+- `tr_journal_entries_balance`, `tr_journal_lines_balance`: deferred constraint triggers; at commit, every entry needs at least two lines and equal debits and credits.
+- `tr_journal_entries_immutable`, `tr_journal_lines_immutable`: refuse UPDATE and DELETE.
+- `purge_organization_ledger(org)`: the one way to delete a ledger (for removing a whole organization); it allows the deletes for the rest of its own transaction only.
+
+V14 also created every existing organization's accounts and posted its issued (and voided) invoices, payments and expenses with the same rules as the Java code.
+
 ## 5. Planned tables by phase
 
 | Phase | Tables |
@@ -315,6 +367,6 @@ Partial unique index `uq_organization_invitations_open_email` on (organization_i
 | 5 | `items` ✅, `invoices` ✅, `invoice_items` ✅, `invoice_number_sequences` ✅ |
 | 6 | `payments` ✅, `payment_allocations` ✅, `expenses` ✅, `expense_categories` ✅ |
 | 7 | `users` ✅, `organization_members` ✅, `refresh_tokens` ✅, `organization_invitations` ✅ |
-| 9 | `accounts` (chart of accounts), `journal_entries`, `journal_lines` |
+| 9 | `accounts` ✅, `journal_entries` ✅, `journal_lines` ✅ |
 
 Each table will be designed here (columns, keys, constraints, indexes, cascade rules) before its entity is written.

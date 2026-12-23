@@ -24,6 +24,10 @@ import com.finbooks.customer.Customer;
 import com.finbooks.customer.CustomerService;
 import com.finbooks.invoice.Invoice;
 import com.finbooks.invoice.InvoiceService;
+import com.finbooks.ledger.EntryKind;
+import com.finbooks.ledger.LedgerService;
+import com.finbooks.ledger.Posting;
+import com.finbooks.ledger.SystemAccount;
 import com.finbooks.organization.CurrentOrganizationProvider;
 import com.finbooks.organization.OrganizationService;
 
@@ -41,18 +45,21 @@ public class PaymentService {
     private final CustomerService customerService;
     private final OrganizationService organizationService;
     private final CurrentOrganizationProvider currentOrganizationProvider;
+    private final LedgerService ledgerService;
 
     public PaymentService(
             PaymentRepository paymentRepository,
             InvoiceService invoiceService,
             CustomerService customerService,
             OrganizationService organizationService,
-            CurrentOrganizationProvider currentOrganizationProvider) {
+            CurrentOrganizationProvider currentOrganizationProvider,
+            LedgerService ledgerService) {
         this.paymentRepository = paymentRepository;
         this.invoiceService = invoiceService;
         this.customerService = customerService;
         this.organizationService = organizationService;
         this.currentOrganizationProvider = currentOrganizationProvider;
+        this.ledgerService = ledgerService;
     }
 
     @Transactional(readOnly = true)
@@ -123,7 +130,14 @@ public class PaymentService {
                 request.paymentDate(), amount, request.mode(),
                 blankToNull(request.reference()), blankToNull(request.notes()));
         shares.forEach((invoiceId, share) -> payment.allocate(invoices.get(invoiceId), share));
-        return PaymentResponse.from(paymentRepository.save(payment));
+        Payment saved = paymentRepository.save(payment);
+
+        // Money arrives (cash or bank) and the customer owes that much less.
+        ledgerService.post(EntryKind.PAYMENT_RECEIVED, saved.getId(), saved.getPaymentDate(),
+                "Payment from " + customer.getDisplayName(), List.of(
+                        Posting.debit(SystemAccount.forPaymentMode(saved.getMode()), amount),
+                        Posting.credit(SystemAccount.RECEIVABLE, amount)));
+        return PaymentResponse.from(saved);
     }
 
     /** Deletes a payment and takes its money back off its invoices (their statuses go back too). */
@@ -135,6 +149,8 @@ public class PaymentService {
         Map<Long, BigDecimal> shares = new LinkedHashMap<>();
         payment.getAllocations().forEach(a -> shares.put(a.getInvoice().getId(), a.getAmount()));
         invoiceService.reversePayment(shares);
+        ledgerService.reverse(EntryKind.PAYMENT_RECEIVED, payment.getId(), EntryKind.PAYMENT_DELETED,
+                "Payment from " + payment.getCustomer().getDisplayName() + " deleted");
 
         paymentRepository.delete(payment);
     }

@@ -4,7 +4,7 @@ import { getReport } from '../../api/reports'
 import { errorMessage } from '../../api/errors'
 import Alert from '../../components/Alert'
 import { csvBlob } from '../../utils/csv'
-import { formatDate } from '../../utils/dates'
+import { formatDate, todayIso } from '../../utils/dates'
 import { presetPeriods } from '../../utils/periods'
 import { saveFile } from '../../utils/saveFile'
 import { REPORTS, findReport } from './reportDefinitions'
@@ -22,17 +22,19 @@ export default function ReportsPage() {
   const thisYear = presets.find((p) => p.key === 'this-fy')
   const from = searchParams.get('from') ?? thisYear.from
   const to = searchParams.get('to') ?? thisYear.to
+  const asOf = searchParams.get('asOf') ?? todayIso()
 
   const [result, setResult] = useState({ key: null, data: null, error: null })
-  const requestKey = report.needsPeriod ? `${report.key}|${from}|${to}` : report.key
+  const requestKey = `${report.key}|${report.dates === 'period' ? `${from}|${to}` : report.dates === 'asOf' ? asOf : ''}`
 
   useEffect(() => {
     let cancelled = false
-    getReport(report.key, report.needsPeriod ? { from, to } : undefined)
+    const params = { period: { from, to }, asOf: { asOf }, today: undefined }[report.dates]
+    getReport(report.key, params)
       .then((data) => !cancelled && setResult({ key: requestKey, data, error: null }))
       .catch((err) => !cancelled && setResult({ key: requestKey, data: null, error: errorMessage(err) }))
     return () => { cancelled = true }
-  }, [report.key, report.needsPeriod, from, to, requestKey])
+  }, [report.key, report.dates, from, to, asOf, requestKey])
 
   const loading = result.key !== requestKey
   const table = !loading && result.data ? report.table(result.data) : null
@@ -45,7 +47,7 @@ export default function ReportsPage() {
 
   function exportCsv() {
     const header = table.columns.map((column) => column.label)
-    const name = report.needsPeriod ? `${report.key}_${from}_${to}.csv` : `${report.key}_${result.data.asOf}.csv`
+    const name = report.dates === 'period' ? `${report.key}_${from}_${to}.csv` : `${report.key}_${result.data.asOf}.csv`
     saveFile(csvBlob([header, ...table.rows, ...table.totals]), name)
   }
 
@@ -57,7 +59,7 @@ export default function ReportsPage() {
 
       <nav aria-label="Reports" className="mt-4 flex flex-wrap gap-2">
         {REPORTS.map((r) => (
-          <Link key={r.key} to={`?${new URLSearchParams({ report: r.key, from, to })}`}
+          <Link key={r.key} to={`?${new URLSearchParams({ ...Object.fromEntries(searchParams), report: r.key })}`}
             aria-current={r.key === report.key ? 'page' : undefined}
             className={`rounded-full px-3 py-1 text-sm ${r.key === report.key
               ? 'bg-slate-900 text-white' : 'bg-white text-slate-700 ring-1 ring-slate-200 hover:bg-slate-50'}`}>
@@ -78,7 +80,14 @@ export default function ReportsPage() {
           </button>
         </div>
 
-        {report.needsPeriod ? (
+        {report.dates === 'asOf' && (
+          <label className="mt-4 flex w-fit flex-col gap-1 text-sm">
+            <span className="text-slate-600">As of</span>
+            <input type="date" value={asOf} className="rounded-md border border-slate-300 px-2 py-1"
+              onChange={(event) => event.target.value && choose({ asOf: event.target.value })} />
+          </label>
+        )}
+        {report.dates === 'period' && (
           <div className="mt-4 flex flex-wrap items-end gap-3 text-sm">
             <label className="flex flex-col gap-1">
               <span className="text-slate-600">Period</span>
@@ -102,8 +111,9 @@ export default function ReportsPage() {
                 onChange={(event) => event.target.value && choose({ to: event.target.value })} />
             </label>
           </div>
-        ) : (
-          result.data && <p className="mt-4 text-sm text-slate-600">As of today, {formatDate(result.data.asOf)}.</p>
+        )}
+        {report.dates === 'today' && result.data && (
+          <p className="mt-4 text-sm text-slate-600">As of today, {formatDate(result.data.asOf)}.</p>
         )}
 
         {loading && <p className="mt-4 text-sm text-slate-500">Loading…</p>}

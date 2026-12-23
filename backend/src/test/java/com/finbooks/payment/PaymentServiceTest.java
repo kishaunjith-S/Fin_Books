@@ -23,6 +23,7 @@ import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.test.util.ReflectionTestUtils;
 
+import com.finbooks.ledger.LedgerService;
 import com.finbooks.common.exception.BadRequestException;
 import com.finbooks.common.exception.ResourceNotFoundException;
 import com.finbooks.common.payment.PaymentMode;
@@ -46,6 +47,9 @@ class PaymentServiceTest {
     private static final LocalDate DEC_23 = LocalDate.of(2026, 12, 23);
 
     @Mock
+    private LedgerService ledgerService;
+
+    @Mock
     private PaymentRepository paymentRepository;
 
     @Mock
@@ -64,7 +68,7 @@ class PaymentServiceTest {
     @BeforeEach
     void setUp() {
         paymentService = new PaymentService(paymentRepository, invoiceService, customerService,
-                organizationService, () -> ORG_ID);
+                organizationService, () -> ORG_ID, ledgerService);
         organization = new Organization("Demo Company", null, "29", "INR");
         acme = new Customer(organization);
         acme.setDisplayName("Acme Private Limited");

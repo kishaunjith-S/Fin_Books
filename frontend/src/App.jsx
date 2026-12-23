@@ -15,6 +15,8 @@ import ExpenseListPage from './pages/expenses/ExpenseListPage'
 import NotFoundPage from './pages/NotFoundPage'
 import TeamPage from './pages/team/TeamPage'
 import ReportsPage from './pages/reports/ReportsPage'
+import AccountsPage from './pages/accounts/AccountsPage'
+import AccountLedgerPage from './pages/accounts/AccountLedgerPage'
 import PaymentFormPage from './pages/payments/PaymentFormPage'
 import PaymentListPage from './pages/payments/PaymentListPage'
 import PaymentPage from './pages/payments/PaymentPage'
@@ -55,6 +57,8 @@ function App() {
           <Route path="expenses/new" element={<ExpenseFormPage />} />
           <Route path="expenses/categories" element={<ExpenseCategoriesPage />} />
           <Route path="expenses/:id" element={<ExpenseFormPage />} />
+          <Route path="accounts" element={<AccountsPage />} />
+          <Route path="accounts/:id" element={<AccountLedgerPage />} />
           <Route path="reports" element={<ReportsPage />} />
           <Route path="team" element={<TeamPage />} />
           <Route path="*" element={<NotFoundPage />} />

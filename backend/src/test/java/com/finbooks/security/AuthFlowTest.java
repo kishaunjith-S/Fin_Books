@@ -57,6 +57,7 @@ class AuthFlowTest {
     @AfterEach
     void cleanUp() {
         for (Long id : organizationIds) {
+            jdbc.queryForObject("SELECT purge_organization_ledger(?)", Object.class, id);  // the ledger only goes this way
             jdbc.update("DELETE FROM expense_categories WHERE organization_id = ?", id);
             jdbc.update("DELETE FROM organization_members WHERE organization_id = ?", id);
             jdbc.update("DELETE FROM refresh_tokens WHERE organization_id = ?", id);

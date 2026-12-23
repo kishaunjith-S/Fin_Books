@@ -33,7 +33,9 @@ backend/src/main/java/com/finbooks/
 ├── common/
 │   ├── exception/             GlobalExceptionHandler + shared exceptions   ✅ built
 │   ├── payment/               PaymentMode (payments received and expenses) ✅ built
-│   └── response/              PageResponse (JSON shape of every paged list) ✅ built
+│   ├── response/              PageResponse (JSON shape of every paged list) ✅ built
+│   ├── crypto/                SecureTokens (random tokens and their hashes) ✅ built
+│   └── time/                  IndianDates (today in India, financial year) ✅ built
 ├── security/                  Spring Security config, JWT, /api/auth (sign-up, login, refresh, logout, me) ✅ built
 ├── organization/              tenants: GET/PUT /api/organization  ✅ built
 ├── user/                      users, organization memberships, roles ✅ built
@@ -45,7 +47,7 @@ backend/src/main/java/com/finbooks/
 ├── payment/                   payments received, split across invoices ✅ API + screens
 ├── expense/                   expenses and their categories (GST via tax/)  ✅ API + screens
 ├── tax/                       GstCalculator, shared by invoices and expenses ✅ built
-├── accounting/                chart of accounts, journals        Phase 9
+├── ledger/                    chart of accounts, journal entries, posting rules, trial balance ✅ 9a (manual journals 9b)
 └── reports/                   /api/dashboard, /api/reports/*: SQL totals, read-only ✅ API + screens
 ```
 
@@ -125,7 +127,8 @@ frontend/src/
 │   ├── client.js             shared Axios instance (baseURL /api); access token in memory, Bearer header, on 401 one shared refresh then retry
 │   ├── auth.js               signup, login, refresh, logout, invitations, my organizations, switch
 │   ├── team.js               members, roles, invitations
-│   ├── reports.js            dashboard and the five reports
+│   ├── reports.js            dashboard and the reports
+│   ├── ledger.js             chart of accounts, account ledger
 │   ├── errors.js             Problem Details → message for the user
 │   ├── customers.js          one file of API functions per backend module
 │   ├── vendors.js
@@ -160,6 +163,7 @@ Conventions:
 - The record-payment form adds and compares money in whole paise (integers), never as JavaScript decimals, and still sends text. The server decides: it re-checks every share against the locked invoice.
 - The payment module changes invoices only through `InvoiceService.receivePayment` / `reversePayment`, which must run inside the caller's transaction (`Propagation.MANDATORY`), so a payment and its invoices are saved or rolled back together.
 - Reports (`pages/reports/reportDefinitions.js`) describe each report once as a table of columns, rows and totals; `ReportTable` draws it and Export CSV writes the same rows, so screen and file match. Sales are counted when invoiced and before GST ([ADR 010](decisions/010-reports-accrual-sql-totals.md)).
+- Money moves are also written to the ledger ([ADR 011](decisions/011-double-entry-ledger.md)): `InvoiceService`, `PaymentService` and `ExpenseService` call `LedgerService.post` / `reverse` / `repost` inside their own transactions, so a record and its journal entry are saved together. Entries never change; corrections are reversing entries.
 - The official copy of an invoice is the PDF from `GET /api/invoices/{id}/pdf`, drawn by the backend (`InvoicePdfRenderer`, OpenPDF) from the same `InvoiceResponse` the API returns, so no figure is calculated twice.
 
 ## 9. Local development

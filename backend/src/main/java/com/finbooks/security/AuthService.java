@@ -19,6 +19,7 @@ import com.finbooks.common.exception.ConflictException;
 import com.finbooks.common.exception.ResourceNotFoundException;
 import com.finbooks.common.exception.UnauthorizedException;
 import com.finbooks.expense.ExpenseCategoryService;
+import com.finbooks.ledger.LedgerService;
 import com.finbooks.organization.Organization;
 import com.finbooks.organization.OrganizationService;
 import com.finbooks.team.OrganizationInvitation;
@@ -51,6 +52,7 @@ public class AuthService {
     private final RefreshTokenRepository refreshTokenRepository;
     private final OrganizationService organizationService;
     private final ExpenseCategoryService expenseCategoryService;
+    private final LedgerService ledgerService;
     private final TeamService teamService;
     private final TokenService tokenService;
     private final PasswordEncoder passwordEncoder;
@@ -67,6 +69,7 @@ public class AuthService {
             RefreshTokenRepository refreshTokenRepository,
             OrganizationService organizationService,
             ExpenseCategoryService expenseCategoryService,
+            LedgerService ledgerService,
             TeamService teamService,
             TokenService tokenService,
             PasswordEncoder passwordEncoder,
@@ -77,6 +80,7 @@ public class AuthService {
         this.refreshTokenRepository = refreshTokenRepository;
         this.organizationService = organizationService;
         this.expenseCategoryService = expenseCategoryService;
+        this.ledgerService = ledgerService;
         this.teamService = teamService;
         this.tokenService = tokenService;
         this.passwordEncoder = passwordEncoder;
@@ -99,6 +103,7 @@ public class AuthService {
 
         Organization organization = organizationService.createOrganization(
                 request.organizationName(), request.gstin(), request.stateCode());
+        ledgerService.createDefaultAccounts(organization);
         expenseCategoryService.createDefaultCategories(organization);
 
         User user = userRepository.save(

@@ -7,6 +7,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 import com.finbooks.common.exception.ConflictException;
 import com.finbooks.common.exception.ResourceNotFoundException;
+import com.finbooks.ledger.LedgerService;
 import com.finbooks.organization.CurrentOrganizationProvider;
 import com.finbooks.organization.Organization;
 import com.finbooks.organization.OrganizationService;
@@ -19,23 +20,26 @@ import com.finbooks.organization.OrganizationService;
 public class ExpenseCategoryService {
 
     /** Every new organization starts with these (V11 gave the same list to existing ones). */
-    static final List<String> DEFAULT_CATEGORY_NAMES = List.of("Rent", "Salaries", "Travel", "Office supplies",
+    public static final List<String> DEFAULT_CATEGORY_NAMES = List.of("Rent", "Salaries", "Travel", "Office supplies",
             "Utilities", "Professional fees", "Marketing", "Software", "Other");
 
     private final ExpenseCategoryRepository categoryRepository;
     private final ExpenseRepository expenseRepository;
     private final OrganizationService organizationService;
     private final CurrentOrganizationProvider currentOrganizationProvider;
+    private final LedgerService ledgerService;
 
     public ExpenseCategoryService(
             ExpenseCategoryRepository categoryRepository,
             ExpenseRepository expenseRepository,
             OrganizationService organizationService,
-            CurrentOrganizationProvider currentOrganizationProvider) {
+            CurrentOrganizationProvider currentOrganizationProvider,
+            LedgerService ledgerService) {
         this.categoryRepository = categoryRepository;
         this.expenseRepository = expenseRepository;
         this.organizationService = organizationService;
         this.currentOrganizationProvider = currentOrganizationProvider;
+        this.ledgerService = ledgerService;
     }
 
     /** All categories by name; with active given, only active (true) or inactive (false) ones. */
@@ -54,8 +58,10 @@ public class ExpenseCategoryService {
         if (categoryRepository.existsByOrganizationIdAndNameIgnoreCase(currentOrganizationId(), name)) {
             throw duplicateName(name);
         }
-        ExpenseCategory category = new ExpenseCategory(organizationService.getCurrentOrganizationReference(), name);
-        return ExpenseCategoryResponse.from(categoryRepository.save(category));
+        Organization organization = organizationService.getCurrentOrganizationReference();
+        ExpenseCategory category = categoryRepository.save(new ExpenseCategory(organization, name));
+        ledgerService.createExpenseCategoryAccount(organization, category.getId(), name);
+        return ExpenseCategoryResponse.from(category);
     }
 
     /** Renaming changes the name on every expense in it too: expenses link to the category. */
@@ -67,6 +73,7 @@ public class ExpenseCategoryService {
             throw duplicateName(name);
         }
         category.rename(name);
+        ledgerService.renameExpenseCategoryAccount(id, name);
         return ExpenseCategoryResponse.from(category);
     }
 
@@ -92,15 +99,18 @@ public class ExpenseCategoryService {
             throw new ConflictException("Category '" + category.getName()
                     + "' has expenses, so it cannot be deleted; deactivate it instead");
         }
+        ledgerService.deleteExpenseCategoryAccount(id);
         categoryRepository.delete(category);
     }
 
     /** For sign-up: gives a brand-new organization the default categories. */
     @Transactional
     public void createDefaultCategories(Organization organization) {
-        categoryRepository.saveAll(DEFAULT_CATEGORY_NAMES.stream()
-                .map(name -> new ExpenseCategory(organization, name))
-                .toList());
+        // One at a time, so each category's account gets the next number (5000, 5010, ...).
+        for (String name : DEFAULT_CATEGORY_NAMES) {
+            ExpenseCategory category = categoryRepository.save(new ExpenseCategory(organization, name));
+            ledgerService.createExpenseCategoryAccount(organization, category.getId(), name);
+        }
     }
 
     /** For ExpenseService: the category entity, so an expense can link to it. */

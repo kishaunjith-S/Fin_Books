@@ -67,6 +67,19 @@ describe('ReportsPage', () => {
     expect(csv.trim().split('\r\n').at(-1)).toBe('Total,0,2000,0,0,0,2000')
   })
 
+  it('the trial balance asks for one date and shows equal totals', async () => {
+    getReport.mockResolvedValue({ asOf: '2026-12-23', totalDebit: '1180.00', totalCredit: '1180.00',
+      rows: [{ accountId: 1, code: '1100', name: 'Accounts receivable', type: 'ASSET', debit: '1180.00', credit: '0.00' },
+        { accountId: 2, code: '4000', name: 'Sales', type: 'INCOME', debit: '0.00', credit: '1180.00' }] })
+    renderAt('/reports?report=trial-balance&asOf=2026-12-23')
+
+    const table = await screen.findByRole('table')
+    expect(getReport).toHaveBeenCalledWith('trial-balance', { asOf: '2026-12-23' })
+    expect(screen.getByLabelText('As of')).toHaveValue('2026-12-23')
+    expect(screen.queryByLabelText('Period')).not.toBeInTheDocument()
+    expect(within(table).getAllByText('₹1,180.00')).toHaveLength(4)
+  })
+
   it('shows the backend’s message for a bad period', async () => {
     getReport.mockRejectedValue({ response: { status: 400, data: { detail: 'A report can cover at most 5 years' } } })
     renderAt('/reports?report=gst-summary&from=2015-04-01&to=2027-03-31')

@@ -17,6 +17,11 @@ import org.springframework.transaction.annotation.Transactional;
 import com.finbooks.common.exception.BadRequestException;
 import com.finbooks.common.exception.ResourceNotFoundException;
 import com.finbooks.common.response.PageResponse;
+import com.finbooks.ledger.AccountRef;
+import com.finbooks.ledger.EntryKind;
+import com.finbooks.ledger.LedgerService;
+import com.finbooks.ledger.Posting;
+import com.finbooks.ledger.SystemAccount;
 import com.finbooks.organization.CurrentOrganizationProvider;
 import com.finbooks.organization.OrganizationService;
 import com.finbooks.tax.GstCalculator;
@@ -40,18 +45,21 @@ public class ExpenseService {
     private final VendorService vendorService;
     private final OrganizationService organizationService;
     private final CurrentOrganizationProvider currentOrganizationProvider;
+    private final LedgerService ledgerService;
 
     public ExpenseService(
             ExpenseRepository expenseRepository,
             ExpenseCategoryService categoryService,
             VendorService vendorService,
             OrganizationService organizationService,
-            CurrentOrganizationProvider currentOrganizationProvider) {
+            CurrentOrganizationProvider currentOrganizationProvider,
+            LedgerService ledgerService) {
         this.expenseRepository = expenseRepository;
         this.categoryService = categoryService;
         this.vendorService = vendorService;
         this.organizationService = organizationService;
         this.currentOrganizationProvider = currentOrganizationProvider;
+        this.ledgerService = ledgerService;
     }
 
     @Transactional(readOnly = true)
@@ -93,7 +101,10 @@ public class ExpenseService {
     public ExpenseResponse createExpense(ExpenseRequest request) {
         Expense expense = new Expense(organizationService.getCurrentOrganizationReference());
         applyRequest(expense, request);
-        return ExpenseResponse.from(expenseRepository.save(expense));
+        Expense saved = expenseRepository.save(expense);
+        ledgerService.post(EntryKind.EXPENSE_RECORDED, saved.getId(), saved.getExpenseDate(), describe(saved),
+                postings(saved));
+        return ExpenseResponse.from(saved);
     }
 
     @Transactional
@@ -101,12 +112,17 @@ public class ExpenseService {
         Expense expense = findExpense(id);
         applyRequest(expense, request);
         expenseRepository.flush(); // runs @PreUpdate now, so the response shows the new updatedAt
+        ledgerService.repost(EntryKind.EXPENSE_RECORDED, expense.getId(), EntryKind.EXPENSE_REVERSED,
+                expense.getExpenseDate(), describe(expense), postings(expense));
         return ExpenseResponse.from(expense);
     }
 
     @Transactional
     public void deleteExpense(Long id) {
-        expenseRepository.delete(findExpense(id));
+        Expense expense = findExpense(id);
+        ledgerService.reverse(EntryKind.EXPENSE_RECORDED, id, EntryKind.EXPENSE_REVERSED,
+                "Deleted: " + describe(expense));
+        expenseRepository.delete(expense);
     }
 
     /** POST /api/expenses/preview: the tax saving would work out. Saves nothing. */
@@ -119,6 +135,21 @@ public class ExpenseService {
     }
 
     // --- helpers ---
+
+    /** The category's expense and the GST paid (claimable as input tax), paid out of cash or bank. */
+    private static List<Posting> postings(Expense expense) {
+        return List.of(
+                Posting.debit(AccountRef.expenseCategory(expense.getCategory().getId()), expense.getAmount()),
+                Posting.debit(SystemAccount.INPUT_CGST, expense.getCgstAmount()),
+                Posting.debit(SystemAccount.INPUT_SGST, expense.getSgstAmount()),
+                Posting.debit(SystemAccount.INPUT_IGST, expense.getIgstAmount()),
+                Posting.credit(SystemAccount.forPaymentMode(expense.getMode()), expense.getTotal()));
+    }
+
+    private static String describe(Expense expense) {
+        String description = expense.getDescription();
+        return "Expense: " + expense.getCategory().getName() + (description == null ? "" : " - " + description);
+    }
 
     private void applyRequest(Expense expense, ExpenseRequest request) {
         if (request.expenseDate().isAfter(LocalDate.now())) {

@@ -1,5 +1,8 @@
 package com.finbooks.invoice;
 
+import org.springframework.transaction.support.TransactionTemplate;
+import org.springframework.transaction.PlatformTransactionManager;
+import com.finbooks.ledger.LedgerService;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.Mockito.when;
 
@@ -65,6 +68,12 @@ class InvoiceIssueConcurrencyTest {
     @Autowired
     private JdbcTemplate jdbc;
 
+    @Autowired
+    private LedgerService ledgerService;
+
+    @Autowired
+    private PlatformTransactionManager transactionManager;
+
     private Long orgId;
     private Long customerId;
 
@@ -72,6 +81,9 @@ class InvoiceIssueConcurrencyTest {
     void setUp() {
         orgId = organizationRepository.save(new Organization("Concurrency Test Org", null, "29", "INR")).getId();
         when(currentOrganizationProvider.getCurrentOrganizationId()).thenReturn(orgId);
+        // The accounts sign-up would have given it, so issuing can post to the ledger.
+        new TransactionTemplate(transactionManager).executeWithoutResult(
+                status -> ledgerService.createDefaultAccounts(organizationRepository.getReferenceById(orgId)));
 
         Customer customer = new Customer(organizationRepository.getReferenceById(orgId));
         customer.setCustomerType(CustomerType.BUSINESS);
@@ -82,6 +94,7 @@ class InvoiceIssueConcurrencyTest {
 
     @AfterEach
     void cleanUp() {
+        jdbc.queryForObject("SELECT purge_organization_ledger(?)", Object.class, orgId);  // the ledger only goes this way
         jdbc.update("DELETE FROM invoices WHERE organization_id = ?", orgId);   // lines go by CASCADE
         jdbc.update("DELETE FROM invoice_number_sequences WHERE organization_id = ?", orgId);
         jdbc.update("DELETE FROM customers WHERE organization_id = ?", orgId);

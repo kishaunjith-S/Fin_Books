@@ -18,7 +18,9 @@ Last updated: 2026-12-23
 | Done in Phase 7 | 7a: users, organization memberships and refresh tokens (V12); sign-up creates an organization and its admin; login with lockout; JWT access tokens and rotating refresh tokens; every API call needs a token and works only on the token's organization; login and sign-up screens. 7b: invitation links (V13), roles checked on every request, team page, organization switcher, buttons hidden for viewers |
 | Phase 8 | **Dashboard and reports, complete** |
 | Done in Phase 8 | Dashboard (receivables, overdue, this month's sales, money received and expenses, profit for the financial year, 12-month chart, most overdue invoices, recent payments); reports page with profit and loss, receivables aging, sales by customer, sales by item and GST summary, each with a period picker and CSV export |
-| Exact next step | To be confirmed: start Phase 9 (double-entry ledger) |
+| Phase 9 | **Double-entry ledger, in progress** |
+| Done in Phase 9 | 9a: chart of accounts and journal entries (V14) with database guards, automatic posting from invoices, payments and expenses, reversals, existing records posted by the migration, chart of accounts and account ledger screens, trial balance |
+| Exact next step | Phase 9b: manual journals (opening balances, owner's capital), adding accounts, balance sheet, profit and loss from the ledger |
 
 ## Roadmap
 
@@ -32,7 +34,7 @@ Last updated: 2026-12-23
 | 6 | Payments and expenses | ✅ Complete |
 | 7 | Authentication and security (JWT, roles, organization isolation) | ✅ Complete |
 | 8 | Dashboard and reports | ✅ Complete |
-| 9 | Advanced accounting (double entry, ledger, trial balance) | Not started |
+| 9 | Advanced accounting (double entry, ledger, trial balance) | 🔄 9a done, 9b next |
 | 10 | Production readiness (Docker, deployment, performance) | Not started |
 
 ## Phase 1: completed tasks
@@ -102,7 +104,13 @@ Last updated: 2026-12-23
 
 | Task | Verified by | Commit |
 |---|---|---|
-| Dashboard and reports ([ADR 010](decisions/010-reports-accrual-sql-totals.md)): `reports` module with plain SQL totals (`NamedParameterJdbcTemplate`), no new tables. `GET /api/dashboard`; `GET /api/reports/profit-and-loss`, `receivables-aging`, `sales-by-customer`, `sales-by-item`, `gst-summary` (periods with both ends included, at most 5 years; India's date and financial year). Frontend: dashboard with 6 cards, a Recharts sales-vs-expenses chart (loaded only on the dashboard, with a table view), overdue and recent-payment lists; `/reports` page with the report and period in the URL, one table definition per report shared by the screen and the CSV export (quoted cells, formula text made safe) | `ReportServiceTest` 8 (every figure to the paisa from hand-worked records: drafts and voids left out, partly paid, first and last day of a period, empty period, aging boundaries 0/1/30/31/61 days, another organization, India's date at 01:00 when UTC is still the day before); counting voids, putting GST in sales, using UTC, moving day 31 into 1-30 and dropping a period's last day were each checked to fail; `ReportControllerTest` 2; `RoleRulesTest` covered the 6 endpoints for all roles; frontend: periods 3, CSV 3, dashboard 3, reports page 4 (a CSV quoting bug and a wrong financial-year month were each checked to fail); live: every dashboard and report figure for Demo Company matched separate SQL sums, bad period 400, no token 401; browser: dashboard, chart tooltip, GST summary, profit and loss, aging (throwaway viewer account, deleted after) | (this commit) |
+| Dashboard and reports ([ADR 010](decisions/010-reports-accrual-sql-totals.md)): `reports` module with plain SQL totals (`NamedParameterJdbcTemplate`), no new tables. `GET /api/dashboard`; `GET /api/reports/profit-and-loss`, `receivables-aging`, `sales-by-customer`, `sales-by-item`, `gst-summary` (periods with both ends included, at most 5 years; India's date and financial year). Frontend: dashboard with 6 cards, a Recharts sales-vs-expenses chart (loaded only on the dashboard, with a table view), overdue and recent-payment lists; `/reports` page with the report and period in the URL, one table definition per report shared by the screen and the CSV export (quoted cells, formula text made safe) | `ReportServiceTest` 8 (every figure to the paisa from hand-worked records: drafts and voids left out, partly paid, first and last day of a period, empty period, aging boundaries 0/1/30/31/61 days, another organization, India's date at 01:00 when UTC is still the day before); counting voids, putting GST in sales, using UTC, moving day 31 into 1-30 and dropping a period's last day were each checked to fail; `ReportControllerTest` 2; `RoleRulesTest` covered the 6 endpoints for all roles; frontend: periods 3, CSV 3, dashboard 3, reports page 4 (a CSV quoting bug and a wrong financial-year month were each checked to fail); live: every dashboard and report figure for Demo Company matched separate SQL sums, bad period 400, no token 401; browser: dashboard, chart tooltip, GST summary, profit and loss, aging (throwaway viewer account, deleted after) | 0fcbb96 |
+
+## Phase 9: completed tasks
+
+| Task | Verified by | Commit |
+|---|---|---|
+| 9a, ledger core ([ADR 011](decisions/011-double-entry-ledger.md)): V14 `accounts`, `journal_entries`, `journal_lines` with composite organization foreign keys, a deferred balance trigger, no updates or deletes (`purge_organization_ledger` only), and the existing records posted in SQL. `ledger` module: `LedgerService` posts inside the caller's transaction (invoice issue/void, payment record/delete, expense create/edit/delete; reversals dated like the entry they reverse; edits that change no figure post nothing); sign-up and new categories get their accounts; `GET /api/accounts`, `GET /api/accounts/{id}/ledger`, `GET /api/reports/trial-balance`; `common/time/IndianDates` shared with the reports. Frontend: Chart of accounts page, account ledger page (opening balance, running balance, links to the record, reversed marked), trial balance report with an "as of" date | `LedgerFlowTest` 8 (exact lines of every posting rule, reversals, the expense edit rules, category accounts, a mix of events after which the trial balance balances, receivable = unpaid invoices and the ledger's profit = Phase 8's, running balances, and the database refusing an unbalanced, changed, deleted or cross-organization line); skipping the void reversal, posting GST to Sales, sending cash to Bank, reposting every edit and not swapping a reversal were each checked to fail; V14 on the development database: Demo Company's receivable ₹1,30,095, sales ₹1,10,250 and GST match Phase 8; frontend: accounts and ledger pages 2, trial balance 1; live: a sign-up got its 20 accounts, an interstate invoice, a UPI payment and a cash expense gave a balanced trial balance (₹14,800 each side); browser: chart of accounts, receivable ledger, trial balance (throwaway account, deleted after) | (this commit) |
 
 ## Dependencies introduced
 
@@ -149,6 +157,9 @@ Last updated: 2026-12-23
 | A non-admin cannot leave an organization themselves (an admin removes them) | Add "Leave" for every role if needed |
 | Aging is as of today only; no cash-basis view, comparison with the previous period, report PDFs or balance sheet | Balance sheet with the Phase 9 ledger; the rest when needed |
 | The report tables have no paging; a business with thousands of customers gets one long table | Paging or top-N with "others" when needed |
+| No opening balances or owner's capital yet, so Cash can go negative | Manual journals in Phase 9b |
+| No period closing: a reversal can still change a month already reported | Lock periods after Phase 9 |
+| Two expense categories created at the very same moment can try the same account code (one gets a 409) | Accepted as rare |
 | Old refresh tokens and invitations are never deleted | Clean-up job (Phase 10) |
 | No password reset, email verification or change-password screen | Needs email sending (Phase 10) |
 | No rate limit on login beyond the per-account lockout (one IP can try many emails) | Rate limiting in Phase 10 |
@@ -181,5 +192,6 @@ GitHub Actions ([.github/workflows/ci.yml](../.github/workflows/ci.yml)) runs th
 | Backend | `RoleRulesTest` (every endpoint × ADMIN/ACCOUNTANT/VIEWER), `TeamFlowTest` (invitations, removal, role changes, last admin, switching) | ✅ 1 + 7 passing |
 | Backend | `AuthFlowTest` (`@SpringBootTest` with the real security filters: no/expired/tampered/foreign token → 401, cross-organization isolation, lockout, refresh rotation and reuse, logout, sign-up rules; own organizations, cleans up) | ✅ 10/10 passing |
 | Backend | `ReportServiceTest` (real PostgreSQL, fixed clock, own organizations, cleans up), `ReportControllerTest` | ✅ 8 + 2 passing |
-| **Backend total** | | **✅ 276/276** |
-| Frontend | validation, Pagination, vendor list/form, item form logic, item list/form, invoice form logic, invoice list, invoice editor and view, PDF download, payment form logic, record payment, payment view, expense form logic, expense form, expense categories, API client token refresh, sign-up form logic, login and route guard, auth provider, team page, invite page, role visibility, organization switcher, report periods, CSV, dashboard, reports page (`npm test`) | ✅ 118/118 passing |
+| Backend | `LedgerFlowTest` (real services and commits, own organization, purged after) | ✅ 8/8 passing |
+| **Backend total** | | **✅ 284/284** |
+| Frontend | validation, Pagination, vendor list/form, item form logic, item list/form, invoice form logic, invoice list, invoice editor and view, PDF download, payment form logic, record payment, payment view, expense form logic, expense form, expense categories, API client token refresh, sign-up form logic, login and route guard, auth provider, team page, invite page, role visibility, organization switcher, report periods, CSV, dashboard, reports page, chart of accounts, account ledger (`npm test`) | ✅ 121/121 passing |

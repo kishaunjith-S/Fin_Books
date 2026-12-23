@@ -25,6 +25,7 @@ import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Sort;
 import org.springframework.test.util.ReflectionTestUtils;
 
+import com.finbooks.ledger.LedgerService;
 import com.finbooks.common.exception.BadRequestException;
 import com.finbooks.common.exception.ConflictException;
 import com.finbooks.common.exception.ResourceNotFoundException;
@@ -54,6 +55,9 @@ class InvoiceServiceTest {
             new OrganizationResponse(ORG_ID, "Demo Company", null, "29", "INR", null, null);
 
     @Mock
+    private LedgerService ledgerService;
+
+    @Mock
     private InvoiceRepository invoiceRepository;
 
     @Mock
@@ -79,7 +83,7 @@ class InvoiceServiceTest {
     @BeforeEach
     void setUp() {
         invoiceService = new InvoiceService(invoiceRepository, numberGenerator, customerService, itemService,
-                organizationService, () -> ORG_ID, pdfRenderer);
+                organizationService, () -> ORG_ID, pdfRenderer, ledgerService);
         organization = new Organization("Demo Company", null, "29", "INR");
 
         acme = new Customer(organization);

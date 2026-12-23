@@ -29,6 +29,10 @@ import com.finbooks.customer.CustomerService;
 import com.finbooks.item.Item;
 import com.finbooks.invoice.pdf.InvoicePdfRenderer;
 import com.finbooks.item.ItemService;
+import com.finbooks.ledger.EntryKind;
+import com.finbooks.ledger.LedgerService;
+import com.finbooks.ledger.Posting;
+import com.finbooks.ledger.SystemAccount;
 import com.finbooks.organization.CurrentOrganizationProvider;
 import com.finbooks.organization.OrganizationResponse;
 import com.finbooks.organization.OrganizationService;
@@ -51,6 +55,7 @@ public class InvoiceService {
     private final OrganizationService organizationService;
     private final CurrentOrganizationProvider currentOrganizationProvider;
     private final InvoicePdfRenderer pdfRenderer;
+    private final LedgerService ledgerService;
 
     public InvoiceService(
             InvoiceRepository invoiceRepository,
@@ -59,7 +64,8 @@ public class InvoiceService {
             ItemService itemService,
             OrganizationService organizationService,
             CurrentOrganizationProvider currentOrganizationProvider,
-            InvoicePdfRenderer pdfRenderer) {
+            InvoicePdfRenderer pdfRenderer,
+            LedgerService ledgerService) {
         this.invoiceRepository = invoiceRepository;
         this.numberGenerator = numberGenerator;
         this.customerService = customerService;
@@ -67,6 +73,7 @@ public class InvoiceService {
         this.organizationService = organizationService;
         this.currentOrganizationProvider = currentOrganizationProvider;
         this.pdfRenderer = pdfRenderer;
+        this.ledgerService = ledgerService;
     }
 
     @Transactional(readOnly = true)
@@ -178,6 +185,15 @@ public class InvoiceService {
         invoice.setSeller(organization.name(), organization.gstin(), organization.stateCode());
         invoice.issue(numberGenerator.nextNumber(currentOrganizationId()), Instant.now());
         invoiceRepository.flush();
+
+        // The sale enters the books: the customer owes the total; sales and the GST owed grow.
+        ledgerService.post(EntryKind.INVOICE_ISSUED, invoice.getId(), invoice.getInvoiceDate(),
+                "Invoice " + invoice.getInvoiceNumber() + " to " + invoice.getCustomerName(), List.of(
+                        Posting.debit(SystemAccount.RECEIVABLE, invoice.getTotal()),
+                        Posting.credit(SystemAccount.SALES, invoice.getSubtotal()),
+                        Posting.credit(SystemAccount.OUTPUT_CGST, invoice.getCgstAmount()),
+                        Posting.credit(SystemAccount.OUTPUT_SGST, invoice.getSgstAmount()),
+                        Posting.credit(SystemAccount.OUTPUT_IGST, invoice.getIgstAmount())));
         return InvoiceResponse.from(invoice);
     }
 
@@ -195,6 +211,8 @@ public class InvoiceService {
         }
         invoice.markVoid(Instant.now());
         invoiceRepository.flush();
+        ledgerService.reverse(EntryKind.INVOICE_ISSUED, invoice.getId(), EntryKind.INVOICE_VOIDED,
+                "Invoice " + invoice.getInvoiceNumber() + " voided");
         return InvoiceResponse.from(invoice);
     }
 

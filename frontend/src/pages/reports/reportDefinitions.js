@@ -1,6 +1,8 @@
 // Each report is described once, as a table: the screen and the CSV export both read it,
 // so what you see and what you download cannot disagree.
 //
+// dates: 'period' (from and to), 'asOf' (one date, default today) or 'today' (fixed).
+//
 // table(data) returns { columns, rows, totals }:
 //   columns: [{ label, kind }] where kind is 'text', 'money', 'number' or 'month'
 //   rows / totals: arrays of raw values (numbers stay numbers; the screen formats them)
@@ -13,7 +15,7 @@ export const REPORTS = [
     key: 'profit-and-loss',
     title: 'Profit and loss',
     description: 'Sales on issued invoices and expenses by category, before GST.',
-    needsPeriod: true,
+    dates: 'period',
     table: (data) => ({
       columns: [text('Line'), money('Amount')],
       rows: [
@@ -30,7 +32,7 @@ export const REPORTS = [
     key: 'receivables-aging',
     title: 'Receivables aging',
     description: 'What each customer owes today, by how many days it is past due.',
-    needsPeriod: false,
+    dates: 'today',
     table: (data) => {
       const row = (r, name) => [name, ...['notYetDue', 'days1To30', 'days31To60', 'days61To90', 'over90', 'total']
         .map((field) => Number(r[field]))]
@@ -46,7 +48,7 @@ export const REPORTS = [
     key: 'sales-by-customer',
     title: 'Sales by customer',
     description: 'Issued invoices in the period, per customer.',
-    needsPeriod: true,
+    dates: 'period',
     table: (data) => {
       const row = (r, name) => [name, r.invoiceCount, Number(r.sales), Number(r.tax), Number(r.total)]
       return {
@@ -61,7 +63,7 @@ export const REPORTS = [
     key: 'sales-by-item',
     title: 'Sales by item',
     description: 'Invoice lines in the period, per item. Lines typed without an item are grouped by name.',
-    needsPeriod: true,
+    dates: 'period',
     table: (data) => ({
       columns: [text('Item'), { label: 'Quantity', kind: 'number' }, money('Sales (before GST)')],
       rows: data.items.map((i) => [i.name, Number(i.quantity), Number(i.sales)]),
@@ -73,7 +75,7 @@ export const REPORTS = [
     title: 'GST summary',
     description: 'GST charged on invoices against GST paid on expenses, by month. '
       + 'Net above zero is tax to pay. A summary only, not a return ready to file.',
-    needsPeriod: true,
+    dates: 'period',
     table: (data) => {
       const row = (m, first) => [first, ...['outputCgst', 'outputSgst', 'outputIgst', 'outputTotal',
         'inputTotal', 'net'].map((field) => Number(m[field]))]
@@ -84,6 +86,17 @@ export const REPORTS = [
         totals: [row(data.totals, 'Total')],
       }
     },
+  },
+  {
+    key: 'trial-balance',
+    title: 'Trial balance',
+    description: 'Every account’s balance from the ledger, as debit or credit. The two totals are always equal.',
+    dates: 'asOf',
+    table: (data) => ({
+      columns: [text('Code'), text('Account'), money('Debit'), money('Credit')],
+      rows: data.rows.map((r) => [r.code, r.name, Number(r.debit) || null, Number(r.credit) || null]),
+      totals: [['Total', null, Number(data.totalDebit), Number(data.totalCredit)]],
+    }),
   },
 ]
 

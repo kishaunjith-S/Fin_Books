@@ -20,6 +20,7 @@ import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Sort;
 import org.springframework.test.util.ReflectionTestUtils;
 
+import com.finbooks.ledger.LedgerService;
 import com.finbooks.common.exception.BadRequestException;
 import com.finbooks.common.exception.ResourceNotFoundException;
 import com.finbooks.common.payment.PaymentMode;
@@ -42,6 +43,9 @@ class ExpenseServiceTest {
             new OrganizationResponse(ORG_ID, "Demo Company", null, "29", "INR", null, null);
 
     @Mock
+    private LedgerService ledgerService;
+
+    @Mock
     private ExpenseRepository expenseRepository;
 
     @Mock
@@ -60,7 +64,7 @@ class ExpenseServiceTest {
     @BeforeEach
     void setUp() {
         expenseService = new ExpenseService(expenseRepository, categoryService, vendorService,
-                organizationService, () -> ORG_ID);
+                organizationService, () -> ORG_ID, ledgerService);
         organization = new Organization("Demo Company", null, "29", "INR");
         travel = category(3L, "Travel");
     }

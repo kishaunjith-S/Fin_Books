@@ -9,6 +9,7 @@ const NAV_ITEMS = [
   { to: '/invoices', label: 'Invoices' },
   { to: '/payments', label: 'Payments received' },
   { to: '/expenses', label: 'Expenses' },
+  { to: '/accounts', label: 'Chart of accounts' },
   { to: '/reports', label: 'Reports' },
   { to: '/team', label: 'Team' },
 ]

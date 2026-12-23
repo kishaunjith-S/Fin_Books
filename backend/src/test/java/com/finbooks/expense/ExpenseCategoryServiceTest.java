@@ -15,6 +15,7 @@ import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 
+import com.finbooks.ledger.LedgerService;
 import com.finbooks.common.exception.ConflictException;
 import com.finbooks.organization.CurrentOrganizationProvider;
 import com.finbooks.organization.Organization;
@@ -24,6 +25,9 @@ import com.finbooks.organization.OrganizationService;
 class ExpenseCategoryServiceTest {
 
     private static final Long ORG_ID = 1L;
+
+    @Mock
+    private LedgerService ledgerService;
 
     @Mock
     private ExpenseCategoryRepository categoryRepository;
@@ -40,7 +44,7 @@ class ExpenseCategoryServiceTest {
     @BeforeEach
     void setUp() {
         categoryService = new ExpenseCategoryService(categoryRepository, expenseRepository, organizationService,
-                () -> ORG_ID);
+                () -> ORG_ID, ledgerService);
     }
 
     @Test

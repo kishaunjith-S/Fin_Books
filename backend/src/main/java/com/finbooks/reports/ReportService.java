@@ -4,8 +4,6 @@ import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.time.Clock;
 import java.time.LocalDate;
-import java.time.Month;
-import java.time.ZoneId;
 import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
 import java.util.List;
@@ -16,6 +14,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import com.finbooks.common.exception.BadRequestException;
+import com.finbooks.common.time.IndianDates;
 import com.finbooks.organization.CurrentOrganizationProvider;
 import com.finbooks.reports.ReportModels.AgingResponse;
 import com.finbooks.reports.ReportModels.AgingRow;
@@ -40,8 +39,6 @@ import com.finbooks.reports.ReportModels.SalesByItemResponse;
 @Service
 public class ReportService {
 
-    /** Dates in reports are Indian dates: "today" at 00:30 in Mumbai is not yesterday. */
-    static final ZoneId INDIA = ZoneId.of("Asia/Kolkata");
     private static final int MAX_YEARS = 5;
     private static final int DASHBOARD_LIST_SIZE = 5;
 
@@ -149,10 +146,8 @@ public class ReportService {
 
     // --- helpers ---
 
-    /** India's financial year starts on 1 April: 15 March 2027 is in the year from 1 April 2026. */
     static LocalDate financialYearStart(LocalDate date) {
-        int year = date.getMonthValue() >= Month.APRIL.getValue() ? date.getYear() : date.getYear() - 1;
-        return LocalDate.of(year, Month.APRIL, 1);
+        return IndianDates.financialYearStart(date);
     }
 
     private static GstMonth gstMonth(LocalDate month, BigDecimal[] out, BigDecimal[] in) {
@@ -203,7 +198,7 @@ public class ReportService {
     }
 
     private LocalDate today() {
-        return LocalDate.now(clock.withZone(INDIA));
+        return IndianDates.today(clock);
     }
 
     private Long organizationId() {

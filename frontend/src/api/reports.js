@@ -7,11 +7,10 @@ export async function getDashboard() {
 }
 
 /**
- * GET /api/reports/<name>. `period` is { from, to } as ISO dates (both included); the
- * receivables-aging report ignores it (it is always as of today).
+ * GET /api/reports/<name>. `params` is { from, to } (ISO dates, both included) for a period,
+ * { asOf } for a balance on one date, or undefined for receivables aging (always today).
  */
-export async function getReport(name, period) {
-  const params = period ? { from: period.from, to: period.to } : undefined
+export async function getReport(name, params) {
   const response = await apiClient.get(`/reports/${name}`, { params })
   return response.data
 }

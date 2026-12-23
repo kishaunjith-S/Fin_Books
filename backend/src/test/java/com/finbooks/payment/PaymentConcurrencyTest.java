@@ -1,5 +1,8 @@
 package com.finbooks.payment;
 
+import org.springframework.transaction.support.TransactionTemplate;
+import org.springframework.transaction.PlatformTransactionManager;
+import com.finbooks.ledger.LedgerService;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.Mockito.when;
 
@@ -69,6 +72,12 @@ class PaymentConcurrencyTest {
     @Autowired
     private JdbcTemplate jdbc;
 
+    @Autowired
+    private LedgerService ledgerService;
+
+    @Autowired
+    private PlatformTransactionManager transactionManager;
+
     private Long orgId;
     private Long customerId;
 
@@ -77,6 +86,9 @@ class PaymentConcurrencyTest {
         // No GSTIN: no tax, so an invoice of 1000.00 totals exactly 1000.00.
         orgId = organizationRepository.save(new Organization("Payment Concurrency Org", null, "29", "INR")).getId();
         when(currentOrganizationProvider.getCurrentOrganizationId()).thenReturn(orgId);
+        // The accounts sign-up would have given it, so issuing can post to the ledger.
+        new TransactionTemplate(transactionManager).executeWithoutResult(
+                status -> ledgerService.createDefaultAccounts(organizationRepository.getReferenceById(orgId)));
 
         Customer customer = new Customer(organizationRepository.getReferenceById(orgId));
         customer.setCustomerType(CustomerType.BUSINESS);
@@ -87,6 +99,7 @@ class PaymentConcurrencyTest {
 
     @AfterEach
     void cleanUp() {
+        jdbc.queryForObject("SELECT purge_organization_ledger(?)", Object.class, orgId);  // the ledger only goes this way
         jdbc.update("DELETE FROM payments WHERE organization_id = ?", orgId);  // allocations go by CASCADE
         jdbc.update("DELETE FROM invoices WHERE organization_id = ?", orgId);
         jdbc.update("DELETE FROM invoice_number_sequences WHERE organization_id = ?", orgId);
