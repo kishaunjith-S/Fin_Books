@@ -16,4 +16,10 @@ export default defineConfig({
       '/api': 'http://localhost:8080',
     },
   },
+  // Vitest reads this block. jsdom is a browser simulated in Node, so components
+  // can render without a real browser.
+  test: {
+    environment: 'jsdom',
+    setupFiles: './src/test/setup.js',
+  },
 })

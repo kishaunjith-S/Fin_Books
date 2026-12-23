@@ -8,9 +8,10 @@ Last updated: 2026-12-16
 |---|---|
 | Phase | **3: Organizations, customers, vendors, complete** |
 | Done in Phase 3 | Organization profile; Customer and Vendor modules (CRUD, search, filters, pagination, activate/deactivate, delete) |
-| Current phase | **4: Frontend foundation, in progress** |
-| Done in Phase 4 | React Router, Tailwind CSS, app layout (sidebar + top bar), customer list screen (search, type/status filters, paging, filters in the URL), customer create/edit form (client + server validation, activate/deactivate, delete), vendor list and form screens on shared hooks |
-| Exact next step | To be confirmed: finish Phase 4 with frontend tests (Vitest + React Testing Library), then Phase 5 (items and invoicing) |
+| Phase 4 | **Frontend foundation, complete** |
+| Done in Phase 4 | React Router, Tailwind CSS, app layout (sidebar + top bar), customer list screen (search, type/status filters, paging, filters in the URL), customer create/edit form (client + server validation, activate/deactivate, delete), vendor list and form screens on shared hooks, frontend tests (Vitest + React Testing Library) |
+| Next phase | 5: Invoicing (items, GST, numbering, PDF) |
+| Exact next step | To be confirmed: design the `items` table (goods/services, HSN/SAC code, GST rate, selling price as `NUMERIC`) |
 
 ## Roadmap
 
@@ -19,8 +20,8 @@ Last updated: 2026-12-16
 | 1 | Foundation | ✅ Complete |
 | 2 | Spring Boot fundamentals (DI, layers, DTOs, exceptions, validation) | ✅ Complete (practised through the Organization and Customer modules) |
 | 3 | Organizations, customers, vendors | ✅ Complete |
-| 4 | Frontend foundation (routing, layout, Tailwind, customer/vendor screens) | ⏳ In progress: layout ✅, customer list ✅, customer form ✅, vendor screens ✅, frontend tests next |
-| 5 | Invoicing (items, GST, numbering, PDF) | Not started |
+| 4 | Frontend foundation (routing, layout, Tailwind, customer/vendor screens) | ✅ Complete |
+| 5 | Invoicing (items, GST, numbering, PDF) | ⏳ Next |
 | 6 | Payments and expenses | Not started |
 | 7 | Authentication and security (JWT, roles, organization isolation) | Not started |
 | 8 | Dashboard and reports | Not started |
@@ -59,7 +60,8 @@ Last updated: 2026-12-16
 | `vendors` table (V4) and Vendor module (entity, repository, specifications, DTOs, service, controller) | 9 service + 6 controller + 8 repository tests; live: 201 + Location, 409 duplicate name (case-insensitive), search by contact person, 400 validation and bad sort, deactivate + filter, 204 delete then 404 | `ad7fb42` |
 | React Router + Tailwind, app layout, customer list screen | browser: list loads, search updates `?search=`, filters restored from the URL, empty state, 404 page, no console errors; lint + build pass | `2a4e6a0` |
 | Customer create/edit form: shared `FormField`, GST state list, client validation, backend `fieldErrors` shown per field, 409 shown above the form, GSTIN auto-fills the state, activate/deactivate, delete with confirm, "Saved" message on the list | browser: empty submit shows field errors, GSTIN fills state and clears its error, duplicate name shows 409 message, create/edit/deactivate/delete round trip, unknown id shows the 404 message; lint + build pass | `050d48c` |
-| Vendor list and form screens; shared `usePagedList` and `useRecordForm` hooks, `RecordFormLayout`, `Pagination`, `ListPageHeader`, `Alert`, `StateSelect`, `validateContact`; customer pages moved onto them | browser: vendor search by contact person, field errors, GSTIN fills state, 409 duplicate, create/edit/deactivate/delete, inactive filter, not-found message; customer list filter and edit form (incl. 409) re-checked; lint + build pass | (vendor screens commit) |
+| Vendor list and form screens; shared `usePagedList` and `useRecordForm` hooks, `RecordFormLayout`, `Pagination`, `ListPageHeader`, `Alert`, `StateSelect`, `validateContact`; customer pages moved onto them | browser: vendor search by contact person, field errors, GSTIN fills state, 409 duplicate, create/edit/deactivate/delete, inactive filter, not-found message; customer list filter and edit form (incl. 409) re-checked; lint + build pass | `a5f3f0b` |
+| Frontend tests: Vitest (jsdom) + React Testing Library; validation, Pagination, vendor list (load, paging, debounced search, URL filters, error) and vendor form (client errors, GSTIN → state, create, backend 400 fieldErrors, 409, load, deactivate, confirmed delete, 404) | 23/23 pass; the fieldErrors test was checked to fail when that handling is removed | (frontend tests commit) |
 
 ## Dependencies introduced
 
@@ -77,6 +79,7 @@ Last updated: 2026-12-16
 | frontend | oxlint (dev) | linter |
 | frontend | react-router | URL → page routing, links, query-string state |
 | frontend | tailwindcss, @tailwindcss/vite (dev) | utility-class styling, generated at build time |
+| frontend | vitest, jsdom, @testing-library/react, /dom, /user-event, /jest-dom (dev) | component and logic tests in a simulated browser |
 
 ## Known issues and technical debt
 
@@ -85,7 +88,7 @@ Last updated: 2026-12-16
 | `FinBooksApplicationTests`, `CustomerRepositoryTest` and `VendorRepositoryTest` use the development database (PostgreSQL must be running; migrations are applied to `fin_books`). Repository tests roll back their rows, but identity ids they used are not reused | Separate `fin_books_test` database or Testcontainers |
 | No check that a GSTIN's first two digits match the organization's `state_code` | Add as a business rule when GST logic arrives in Phase 5 |
 | Mockito "self-attaching" warning when running tests | Configure Mockito as a Java agent when Mockito tests are added |
-| No frontend tests yet | Add Vitest + React Testing Library once forms exist |
+| Customer pages have no tests of their own | They use the same hooks and components as the vendor pages, which are tested; add customer-specific tests if their behaviour diverges |
 | No CORS configuration (dev proxy only) | Needed only if frontend and backend are deployed on different domains |
 | `.env` is found relative to the start folder, so the backend must start from `backend/` | Accepted; documented in the README |
 
@@ -102,4 +105,4 @@ Last updated: 2026-12-16
 | Backend | `CustomerRepositoryTest` (`@DataJpaTest`, real PostgreSQL, rolled back) | ✅ 9/9 passing |
 | Backend | `VendorServiceTest`, `VendorControllerTest`, `VendorRepositoryTest` | ✅ 9 + 6 + 8 passing |
 | **Backend total** | | **✅ 64/64** |
-| Frontend | none yet | — |
+| Frontend | `validation.test.js`, `Pagination.test.jsx`, `VendorListPage.test.jsx`, `VendorFormPage.test.jsx` (`npm test`) | ✅ 23/23 passing |

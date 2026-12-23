@@ -85,8 +85,10 @@ npm install
 npm run dev
 ```
 
+Tests: `npm test` (Vitest, no backend needed: the API is mocked). Lint: `npm run lint`.
+
 Open http://localhost:5173. Start the backend first: the dashboard shows its status and the screens load their data from it. During development Vite forwards every `/api/...` request to Spring Boot on port 8080 (see `frontend/vite.config.js`).
 
 ## Status
 
-Phases 1–3 done (foundation, Spring Boot fundamentals, organization/customer/vendor APIs). Phase 4 in progress: app layout and the customer list screen are built. Details in [docs/progress.md](docs/progress.md).
+Phases 1–4 done: foundation, Spring Boot fundamentals, organization/customer/vendor APIs, and the React app (layout, customer and vendor screens, tests). Next: Phase 5, invoicing. Details in [docs/progress.md](docs/progress.md).

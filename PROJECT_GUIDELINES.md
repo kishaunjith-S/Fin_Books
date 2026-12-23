@@ -57,7 +57,7 @@ The rules this codebase follows. Architecture details are in [docs/architecture.
 ## 7. Testing
 
 - Backend: JUnit 5 and Mockito for service tests; controller tests; repository integration tests; security tests from Phase 7.
-- Frontend: component, form validation and API integration tests, introduced gradually.
+- Frontend: Vitest + React Testing Library. Mock the `api/` module (never real HTTP), query by role and label as a user would, and test shared hooks through a page that uses them.
 - Each test should state what behaviour it protects.
 
 ## 8. Git
