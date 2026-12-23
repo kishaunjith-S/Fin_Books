@@ -6,9 +6,10 @@ Last updated: 2026-12-16
 
 | | |
 |---|---|
-| Phase | **3: Organizations, customers, vendors, in progress** |
-| Done in Phase 3 | Organization profile; Customer module (CRUD, search, filters, pagination, activate/deactivate, delete) |
-| Exact next step | Vendor module, to be confirmed. It follows the Customer pattern closely, so a good candidate for writing it yourself with hints and a code review |
+| Phase | **3: Organizations, customers, vendors, complete** |
+| Done in Phase 3 | Organization profile; Customer and Vendor modules (CRUD, search, filters, pagination, activate/deactivate, delete) |
+| Next phase | 4: Frontend foundation |
+| Exact next step | To be confirmed: add React Router and Tailwind CSS, build the app shell (sidebar + top bar), then the customer list screen backed by `GET /api/customers` |
 
 ## Roadmap
 
@@ -16,8 +17,8 @@ Last updated: 2026-12-16
 |---|---|---|
 | 1 | Foundation | ✅ Complete |
 | 2 | Spring Boot fundamentals (DI, layers, DTOs, exceptions, validation) | ✅ Complete (practised through the Organization and Customer modules) |
-| 3 | Organizations, customers, vendors | ⏳ In progress: organizations ✅, customers ✅, vendors next |
-| 4 | Frontend foundation (routing, layout, Tailwind, customer/vendor screens) | Not started |
+| 3 | Organizations, customers, vendors | ✅ Complete |
+| 4 | Frontend foundation (routing, layout, Tailwind, customer/vendor screens) | ⏳ Next |
 | 5 | Invoicing (items, GST, numbering, PDF) | Not started |
 | 6 | Payments and expenses | Not started |
 | 7 | Authentication and security (JWT, roles, organization isolation) | Not started |
@@ -53,7 +54,8 @@ Last updated: 2026-12-16
 |---|---|---|
 | `customers` table (V3): FK to organizations with RESTRICT, per-organization unique name (case-insensitive index) and GSTIN, format checks | Flyway applied v3; Hibernate `validate` passes; repository test proves the database rejects a duplicate name | (customer commit) |
 | Customer entity (`@ManyToOne` LAZY organization, enum, `@PrePersist`/`@PreUpdate`), repository, search specifications | 9 `@DataJpaTest` tests against PostgreSQL (isolation, search, filters, paging, constraints) | (customer commit) |
-| `CustomerService` + `CustomerController`: list/get/create/update/activate/deactivate/delete; `PageResponse`; `BadRequestException` (400) and database-constraint → 409 mapping | 9 Mockito service tests + 7 controller tests; live: 201 + Location, 409 duplicate, search, paging, 400 bad sort, 404, deactivate/activate, 204 delete | (customer commit) |
+| `CustomerService` + `CustomerController`: list/get/create/update/activate/deactivate/delete; `PageResponse`; `BadRequestException` (400) and database-constraint → 409 mapping | 9 Mockito service tests + 7 controller tests; live: 201 + Location, 409 duplicate, search, paging, 400 bad sort, 404, deactivate/activate, 204 delete | `4ec736a` |
+| `vendors` table (V4) and Vendor module (entity, repository, specifications, DTOs, service, controller) | 9 service + 6 controller + 8 repository tests; live: 201 + Location, 409 duplicate name (case-insensitive), search by contact person, 400 validation and bad sort, deactivate + filter, 204 delete then 404 | (vendor commit) |
 
 ## Dependencies introduced
 
@@ -74,7 +76,7 @@ Last updated: 2026-12-16
 
 | Issue | Plan |
 |---|---|
-| `FinBooksApplicationTests` and `CustomerRepositoryTest` use the development database (PostgreSQL must be running; migrations are applied to `fin_books`). Repository tests roll back their rows, but identity ids they used are not reused | Separate `fin_books_test` database or Testcontainers |
+| `FinBooksApplicationTests`, `CustomerRepositoryTest` and `VendorRepositoryTest` use the development database (PostgreSQL must be running; migrations are applied to `fin_books`). Repository tests roll back their rows, but identity ids they used are not reused | Separate `fin_books_test` database or Testcontainers |
 | No check that a GSTIN's first two digits match the organization's `state_code` | Add as a business rule when GST logic arrives in Phase 5 |
 | Mockito "self-attaching" warning when running tests | Configure Mockito as a Java agent when Mockito tests are added |
 | Plain CSS in `frontend/src/index.css` | Replaced by Tailwind CSS in Phase 4 |
@@ -92,5 +94,6 @@ Last updated: 2026-12-16
 | Backend | `CustomerServiceTest` (Mockito) | ✅ 9/9 passing |
 | Backend | `CustomerControllerTest` (web layer, mocked service) | ✅ 7/7 passing |
 | Backend | `CustomerRepositoryTest` (`@DataJpaTest`, real PostgreSQL, rolled back) | ✅ 9/9 passing |
-| **Backend total** | | **✅ 41/41** |
+| Backend | `VendorServiceTest`, `VendorControllerTest`, `VendorRepositoryTest` | ✅ 9 + 6 + 8 passing |
+| **Backend total** | | **✅ 64/64** |
 | Frontend | none yet | — |

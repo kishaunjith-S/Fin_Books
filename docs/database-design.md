@@ -9,8 +9,8 @@ Last updated: 2026-12-16 (end of Phase 1)
 | Server | PostgreSQL 18, local Windows service, port 5432 |
 | Database | `fin_books` (UTF8), owned by `finbooks_app` |
 | App login | `finbooks_app` (not a superuser) |
-| Tables | `organizations`, `customers`, plus `flyway_schema_history` (Flyway's own) |
-| Migrations | `V1__create_organizations.sql`, `V2__seed_default_organization.sql`, `V3__create_customers.sql` |
+| Tables | `organizations`, `customers`, `vendors`, plus `flyway_schema_history` (Flyway's own) |
+| Migrations | `V1__create_organizations.sql`, `V2__seed_default_organization.sql`, `V3__create_customers.sql`, `V4__create_vendors.sql` |
 
 Setup script: [setup/create-database.sql](setup/create-database.sql).
 
@@ -97,11 +97,25 @@ Design notes:
 - The billing address lives in this table while there is exactly one per customer (a separate table would only add a join). It moves to `customer_addresses` when shipping addresses are added.
 - Deleting a customer is allowed only while they have no transactions; from Phase 5 the foreign keys from invoices will block it (surfaced as 409).
 
+### vendors (V4)
+
+Suppliers an organization buys from. Same pattern as `customers`, with these differences:
+
+| Difference | Why |
+|---|---|
+| No `customer_type` column (and no type check) | Vendors are not split into businesses and individuals |
+| New `contact_person VARCHAR(100)` | The person the organization deals with at the supplier |
+| Address columns `address_line1`, `address_line2`, `city`, `postal_code` (no `billing_` prefix) | A vendor has one address |
+| `state_code` meaning | The vendor's GST state: same as the organization's → CGST + SGST on purchases, different → IGST; needed for input tax credit |
+| `payment_terms_days` meaning | How many days the organization has to pay the vendor |
+
+Constraints and indexes mirror `customers`: `fk_vendors_organization_id` (`ON DELETE RESTRICT`), `uq_vendors_organization_id_gstin`, unique index `uq_vendors_organization_id_display_name` on `(organization_id, lower(display_name))`, and `ck_vendors_*` format and range checks.
+
 ## 5. Planned tables by phase
 
 | Phase | Tables |
 |---|---|
-| 3 | `organizations` ✅, `customers` ✅, `vendors` |
+| 3 | `organizations` ✅, `customers` ✅, `vendors` ✅ |
 | 5 | `items`, `invoices`, `invoice_items`, invoice number sequences |
 | 6 | `payments`, `payment_allocations`, `expenses`, `expense_categories` |
 | 7 | `users`, roles / memberships |

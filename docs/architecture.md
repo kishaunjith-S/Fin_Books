@@ -37,7 +37,8 @@ backend/src/main/java/com/finbooks/
 ├── organization/              tenants: GET/PUT /api/organization  ✅ built
 ├── user/
 ├── customer/                  CRUD, search, filters, paging         ✅ built
-├── vendor/  item/
+├── vendor/                    CRUD, search, paging                  ✅ built
+├── item/
 ├── invoice/   payment/  expense/
 ├── accounting/                chart of accounts, journals        Phase 9
 └── reports/
