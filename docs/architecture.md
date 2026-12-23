@@ -38,7 +38,7 @@ backend/src/main/java/com/finbooks/
 ├── user/
 ├── customer/                  CRUD, search, filters, paging         ✅ built
 ├── vendor/                    CRUD, search, paging                  ✅ built
-├── item/
+├── item/                      goods/services, HSN/SAC, price, GST rate ✅ built
 ├── invoice/   payment/  expense/
 ├── accounting/                chart of accounts, journals        Phase 9
 └── reports/
@@ -112,16 +112,17 @@ frontend/src/
 │   ├── client.js             shared Axios instance (baseURL /api); JWT interceptor goes here in Phase 7
 │   ├── errors.js             Problem Details → message for the user
 │   ├── customers.js          one file of API functions per backend module
-│   └── vendors.js
+│   ├── vendors.js
+│   └── items.js
 ├── components/
 │   ├── layout/               AppLayout (frame + <Outlet/>), Sidebar
 │   ├── form/                 FormField, StateSelect, RecordFormLayout (+ FormSection)
 │   ├── list/                 ListPageHeader, Pagination, shared table/filter classes
 │   ├── Alert.jsx
 │   └── StatusBadge.jsx
-├── constants/                fixed reference data (GST state codes)
+├── constants/                fixed reference data (GST state codes, offered GST rates)
 ├── hooks/                    usePagedList (URL filters + fetch + paging), useRecordForm (load/validate/save/delete), useDebouncedValue
-├── utils/                    validation.js: shared contact checks, API → form value conversion
+├── utils/                    validation.js (shared contact checks, API → form values), money.js (₹ formatting)
 └── pages/                    one component per screen; folders per module (customers/, ...)
 ```
 
@@ -131,7 +132,8 @@ Conventions:
 - Styling is Tailwind utility classes only; shared colours are tokens in `@theme`.
 - Forms validate in the browser for quick feedback, then show the backend's `fieldErrors` (400) next to the matching inputs and other Problem Details (409, 404) above the form. The backend stays the real check.
 - Create and edit share one form page (`/customers/new`, `/customers/:id`).
-- A new record screen = an API file, a `xxxForm.js` (empty values, validator, API map) and two thin pages using `usePagedList` / `useRecordForm`.
+- A new record screen = an API file, a `xxxForm.js` (empty values, validator, API map, optional `toRequest`) and two thin pages using `usePagedList` / `useRecordForm` (pass `nameOf` if the record has no `displayName`).
+- Money is sent to the backend as text (`"12.50"`), never as a JavaScript number, so it reaches `BigDecimal` exactly.
 
 ## 9. Local development
 

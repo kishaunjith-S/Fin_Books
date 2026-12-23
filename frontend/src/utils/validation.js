@@ -36,6 +36,11 @@ export function validateContact(values, { postalCodeField }) {
   return errors
 }
 
+/** Contact form values -> request body: the backend expects payment terms as a number. */
+export function toContactRequest(values) {
+  return { ...values, paymentTermsDays: Number(values.paymentTermsDays) }
+}
+
 /** API response -> form values. Inputs need strings, never null. */
 export function toFormValues(record, emptyValues) {
   const values = { ...emptyValues }

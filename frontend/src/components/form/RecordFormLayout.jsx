@@ -28,7 +28,7 @@ export default function RecordFormLayout({ form, listPath, listLabel, newTitle, 
         ← {listLabel}
       </Link>
       <div className="mt-2 flex items-center gap-3">
-        <h1 className="text-2xl font-semibold">{isEdit ? record.displayName : newTitle}</h1>
+        <h1 className="text-2xl font-semibold">{isEdit ? form.recordName : newTitle}</h1>
         {isEdit && <StatusBadge active={record.active} />}
       </div>
 

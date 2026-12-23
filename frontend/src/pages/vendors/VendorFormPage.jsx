@@ -3,6 +3,7 @@ import FormField, { inputClass } from '../../components/form/FormField'
 import RecordFormLayout, { FormSection } from '../../components/form/RecordFormLayout'
 import StateSelect from '../../components/form/StateSelect'
 import useRecordForm from '../../hooks/useRecordForm'
+import { toContactRequest } from '../../utils/validation'
 import { EMPTY_VENDOR, validateVendor, vendorApi } from './vendorForm'
 
 /** /vendors/new and /vendors/:id share one form (see CustomerFormPage for why the key). */
@@ -18,6 +19,7 @@ function VendorForm({ id }) {
     validate: validateVendor,
     api: vendorApi,
     listPath: '/vendors',
+    toRequest: toContactRequest,
   })
   const { fieldErrors: errors, bind } = form
 

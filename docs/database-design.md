@@ -111,12 +111,40 @@ Suppliers an organization buys from. Same pattern as `customers`, with these dif
 
 Constraints and indexes mirror `customers`: `fk_vendors_organization_id` (`ON DELETE RESTRICT`), `uq_vendors_organization_id_gstin`, unique index `uq_vendors_organization_id_display_name` on `(organization_id, lower(display_name))`, and `ck_vendors_*` format and range checks.
 
+### items (V5)
+
+Goods and services an organization sells; invoice lines pick from them.
+
+| Column | Type | Rules | Notes |
+|---|---|---|---|
+| `id` | `BIGINT GENERATED ALWAYS AS IDENTITY` | primary key | |
+| `organization_id` | `BIGINT` | `NOT NULL`, FK → `organizations(id)` `ON DELETE RESTRICT` | tenant; never taken from the request |
+| `item_type` | `VARCHAR(10)` | `NOT NULL`, `IN ('GOODS','SERVICE')` | Java enum `ItemType` stored by name |
+| `name` | `VARCHAR(150)` | `NOT NULL`, not blank, unique per organization ignoring case | shown on invoice lines |
+| `sku` | `VARCHAR(50)` | nullable, not blank, unique per organization ignoring case | the organization's own code |
+| `description` | `VARCHAR(500)` | nullable | default text for the invoice line |
+| `unit` | `VARCHAR(20)` | nullable | free text: pcs, kg, hrs |
+| `hsn_sac_code` | `VARCHAR(8)` | nullable, 4, 6 or 8 digits | HSN for goods, SAC for services |
+| `selling_price` | `NUMERIC(15,2)` | `NOT NULL DEFAULT 0`, `>= 0` | before GST; Java `BigDecimal` |
+| `gst_rate` | `NUMERIC(5,2)` | `NOT NULL DEFAULT 0`, 0–100 | percent: 18.00 = 18% |
+| `active` | `BOOLEAN` | `NOT NULL DEFAULT TRUE` | deactivate instead of deleting |
+| `created_at`, `updated_at` | `TIMESTAMPTZ` | `NOT NULL DEFAULT now()` | set by `@PrePersist` / `@PreUpdate` |
+
+Indexes: unique `uq_items_organization_id_name` on `(organization_id, lower(name))` and `uq_items_organization_id_sku` on `(organization_id, lower(sku))`. Many items may have no SKU, because NULLs never count as duplicates.
+
+Design notes:
+- **Invoices copy item details.** An invoice line will store its own name, HSN/SAC, price and GST rate as they were on the invoice date, so editing an item never changes an issued invoice.
+- **`ck_items_hsn_sac_code_matches_type`:** `(item_type = 'SERVICE') = (hsn_sac_code LIKE '99%')`. SAC codes start with 99 (HSN chapter 99 is services); goods codes never do. The service checks the same rule first to give a clear 400 message.
+- **GST rate range, not a fixed list.** Rate slabs change by government notification (the September 2025 reform moved most items to 5% or 18%, plus 40%). The frontend offers the common rates; the database only checks 0–100, so a rate change needs no migration.
+- Deleting is allowed while an item is unused; invoice lines will block it with a foreign key (409) from the invoices migration onwards.
+- Left out on purpose: stock tracking, purchase price (Phase 6), tax-inclusive prices, price lists.
+
 ## 5. Planned tables by phase
 
 | Phase | Tables |
 |---|---|
 | 3 | `organizations` ✅, `customers` ✅, `vendors` ✅ |
-| 5 | `items`, `invoices`, `invoice_items`, invoice number sequences |
+| 5 | `items` ✅, `invoices`, `invoice_items`, invoice number sequences |
 | 6 | `payments`, `payment_allocations`, `expenses`, `expense_categories` |
 | 7 | `users`, roles / memberships |
 | 9 | `accounts` (chart of accounts), `journal_entries`, `journal_lines` |

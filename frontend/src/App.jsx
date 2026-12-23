@@ -1,6 +1,8 @@
 import { Route, Routes } from 'react-router'
 import AppLayout from './components/layout/AppLayout'
 import DashboardPage from './pages/DashboardPage'
+import ItemFormPage from './pages/items/ItemFormPage'
+import ItemListPage from './pages/items/ItemListPage'
 import NotFoundPage from './pages/NotFoundPage'
 import ComingSoonPage from './pages/ComingSoonPage'
 import CustomerFormPage from './pages/customers/CustomerFormPage'
@@ -22,7 +24,9 @@ function App() {
         <Route path="vendors" element={<VendorListPage />} />
         <Route path="vendors/new" element={<VendorFormPage />} />
         <Route path="vendors/:id" element={<VendorFormPage />} />
-        <Route path="items" element={<ComingSoonPage title="Items" />} />
+        <Route path="items" element={<ItemListPage />} />
+        <Route path="items/new" element={<ItemFormPage />} />
+        <Route path="items/:id" element={<ItemFormPage />} />
         <Route path="invoices" element={<ComingSoonPage title="Invoices" />} />
         <Route path="expenses" element={<ComingSoonPage title="Expenses" />} />
         <Route path="*" element={<NotFoundPage />} />

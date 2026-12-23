@@ -3,6 +3,7 @@ import FormField, { inputClass } from '../../components/form/FormField'
 import RecordFormLayout, { FormSection } from '../../components/form/RecordFormLayout'
 import StateSelect from '../../components/form/StateSelect'
 import useRecordForm from '../../hooks/useRecordForm'
+import { toContactRequest } from '../../utils/validation'
 import { customerApi, EMPTY_CUSTOMER, validateCustomer } from './customerForm'
 
 /**
@@ -22,6 +23,7 @@ function CustomerForm({ id }) {
     validate: validateCustomer,
     api: customerApi,
     listPath: '/customers',
+    toRequest: toContactRequest,
   })
   const { values, fieldErrors: errors, bind, handleChange } = form
 

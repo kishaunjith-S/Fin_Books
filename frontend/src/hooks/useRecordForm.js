@@ -13,8 +13,18 @@ import { toFormValues } from '../utils/validation'
  *   validate    values -> { field: message }
  *   api         { get, create, update, setActive, remove }
  *   listPath    where to go after saving or deleting, e.g. "/vendors"
+ *   toRequest   form values -> request body (optional; default sends the values as they are)
+ *   nameOf      record -> the name shown in the title and messages (optional; default displayName)
  */
-export default function useRecordForm({ id, emptyValues, validate, api, listPath }) {
+export default function useRecordForm({
+  id,
+  emptyValues,
+  validate,
+  api,
+  listPath,
+  toRequest = (values) => values,
+  nameOf = (record) => record.displayName,
+}) {
   const isEdit = id !== undefined
   const navigate = useNavigate()
 
@@ -88,9 +98,9 @@ export default function useRecordForm({ id, emptyValues, validate, api, listPath
 
     setSaving(true)
     try {
-      const body = { ...values, paymentTermsDays: Number(values.paymentTermsDays) }
+      const body = toRequest(values)
       const saved = isEdit ? await api.update(id, body) : await api.create(body)
-      navigate(listPath, { state: { message: `Saved "${saved.displayName}".` } })
+      navigate(listPath, { state: { message: `Saved "${nameOf(saved)}".` } })
     } catch (err) {
       // 400: the backend's field errors go next to the matching inputs.
       // 409 and others: one message above the form.
@@ -111,11 +121,11 @@ export default function useRecordForm({ id, emptyValues, validate, api, listPath
   }
 
   async function remove() {
-    if (!window.confirm(`Delete "${record.displayName}" permanently? This cannot be undone.`)) return
+    if (!window.confirm(`Delete "${nameOf(record)}" permanently? This cannot be undone.`)) return
     setFormError(null)
     try {
       await api.remove(id)
-      navigate(listPath, { state: { message: `Deleted "${record.displayName}".` } })
+      navigate(listPath, { state: { message: `Deleted "${nameOf(record)}".` } })
     } catch (err) {
       setFormError(errorMessage(err))
     }
@@ -128,6 +138,7 @@ export default function useRecordForm({ id, emptyValues, validate, api, listPath
     formError,
     saving,
     record,
+    recordName: record ? nameOf(record) : '',
     loadError,
     loading: isEdit && !record && !loadError,
     bind,

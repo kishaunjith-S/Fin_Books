@@ -1,6 +1,6 @@
 # Fin_Books Progress Tracker
 
-Last updated: 2026-12-16
+Last updated: 2026-12-23
 
 ## Current position
 
@@ -10,8 +10,9 @@ Last updated: 2026-12-16
 | Done in Phase 3 | Organization profile; Customer and Vendor modules (CRUD, search, filters, pagination, activate/deactivate, delete) |
 | Phase 4 | **Frontend foundation, complete** |
 | Done in Phase 4 | React Router, Tailwind CSS, app layout (sidebar + top bar), customer list screen (search, type/status filters, paging, filters in the URL), customer create/edit form (client + server validation, activate/deactivate, delete), vendor list and form screens on shared hooks, frontend tests (Vitest + React Testing Library) |
-| Next phase | 5: Invoicing (items, GST, numbering, PDF) |
-| Exact next step | To be confirmed: design the `items` table (goods/services, HSN/SAC code, GST rate, selling price as `NUMERIC`) |
+| Phase 5 | **Invoicing, in progress** |
+| Done in Phase 5 | Items: `items` table (V5), Item module (CRUD, search, type/status filters, paging), item list and form screens |
+| Exact next step | To be confirmed: design the `invoices` and `invoice_items` tables (statuses, due date, copied item details, GST split) |
 
 ## Roadmap
 
@@ -21,7 +22,7 @@ Last updated: 2026-12-16
 | 2 | Spring Boot fundamentals (DI, layers, DTOs, exceptions, validation) | ✅ Complete (practised through the Organization and Customer modules) |
 | 3 | Organizations, customers, vendors | ✅ Complete |
 | 4 | Frontend foundation (routing, layout, Tailwind, customer/vendor screens) | ✅ Complete |
-| 5 | Invoicing (items, GST, numbering, PDF) | ⏳ Next |
+| 5 | Invoicing (items, GST, numbering, PDF) | 🔄 In progress (items done) |
 | 6 | Payments and expenses | Not started |
 | 7 | Authentication and security (JWT, roles, organization isolation) | Not started |
 | 8 | Dashboard and reports | Not started |
@@ -61,7 +62,15 @@ Last updated: 2026-12-16
 | React Router + Tailwind, app layout, customer list screen | browser: list loads, search updates `?search=`, filters restored from the URL, empty state, 404 page, no console errors; lint + build pass | `2a4e6a0` |
 | Customer create/edit form: shared `FormField`, GST state list, client validation, backend `fieldErrors` shown per field, 409 shown above the form, GSTIN auto-fills the state, activate/deactivate, delete with confirm, "Saved" message on the list | browser: empty submit shows field errors, GSTIN fills state and clears its error, duplicate name shows 409 message, create/edit/deactivate/delete round trip, unknown id shows the 404 message; lint + build pass | `050d48c` |
 | Vendor list and form screens; shared `usePagedList` and `useRecordForm` hooks, `RecordFormLayout`, `Pagination`, `ListPageHeader`, `Alert`, `StateSelect`, `validateContact`; customer pages moved onto them | browser: vendor search by contact person, field errors, GSTIN fills state, 409 duplicate, create/edit/deactivate/delete, inactive filter, not-found message; customer list filter and edit form (incl. 409) re-checked; lint + build pass | `a5f3f0b` |
-| Frontend tests: Vitest (jsdom) + React Testing Library; validation, Pagination, vendor list (load, paging, debounced search, URL filters, error) and vendor form (client errors, GSTIN → state, create, backend 400 fieldErrors, 409, load, deactivate, confirmed delete, 404) | 23/23 pass; the fieldErrors test was checked to fail when that handling is removed | (frontend tests commit) |
+| Frontend tests: Vitest (jsdom) + React Testing Library; validation, Pagination, vendor list (load, paging, debounced search, URL filters, error) and vendor form (client errors, GSTIN → state, create, backend 400 fieldErrors, 409, load, deactivate, confirmed delete, 404) | 23/23 pass; the fieldErrors test was checked to fail when that handling is removed | `d0933fa` |
+
+## Phase 5: completed tasks
+
+| Task | Verified by | Commit |
+|---|---|---|
+| `items` table (V5): GOODS/SERVICE, HSN/SAC (SAC ⇔ service check), `NUMERIC` price and GST rate, unique name and SKU per organization ignoring case | Flyway applied v5; Hibernate `validate` passes; 12 repository tests prove each constraint | (this commit) |
+| Item module: entity, repository, specifications, DTOs (`BigDecimal` money), service (code ↔ type rule, 409 duplicates), controller `/api/items` | 12 service + 6 controller tests; live: price `"0.10"` stored exactly, service with HSN code → 400 | (this commit) |
+| Item list and form screens; `useRecordForm` gains `toRequest` and `nameOf` options; ₹ formatting with Indian grouping | 16 new Vitest tests (the SAC rule was checked to make 2 of them fail when removed); browser: create service, list, 409 duplicate name on edit; customer edit title re-checked; lint + build pass | (this commit) |
 
 ## Dependencies introduced
 
@@ -85,8 +94,9 @@ Last updated: 2026-12-16
 
 | Issue | Plan |
 |---|---|
-| `FinBooksApplicationTests`, `CustomerRepositoryTest` and `VendorRepositoryTest` use the development database (PostgreSQL must be running; migrations are applied to `fin_books`). Repository tests roll back their rows, but identity ids they used are not reused | Separate `fin_books_test` database or Testcontainers |
+| `FinBooksApplicationTests` and the customer, vendor and item repository tests use the development database (PostgreSQL must be running; migrations are applied to `fin_books`). Repository tests roll back their rows, but identity ids they used are not reused | Separate `fin_books_test` database or Testcontainers |
 | No check that a GSTIN's first two digits match the organization's `state_code` | Add as a business rule when GST logic arrives in Phase 5 |
+| Deleting an item used on invoices will return the generic 409 "This change conflicts with existing data." | Give a specific message when invoices exist |
 | Mockito "self-attaching" warning when running tests | Configure Mockito as a Java agent when Mockito tests are added |
 | Customer pages have no tests of their own | They use the same hooks and components as the vendor pages, which are tested; add customer-specific tests if their behaviour diverges |
 | No CORS configuration (dev proxy only) | Needed only if frontend and backend are deployed on different domains |
@@ -104,5 +114,6 @@ Last updated: 2026-12-16
 | Backend | `CustomerControllerTest` (web layer, mocked service) | ✅ 7/7 passing |
 | Backend | `CustomerRepositoryTest` (`@DataJpaTest`, real PostgreSQL, rolled back) | ✅ 9/9 passing |
 | Backend | `VendorServiceTest`, `VendorControllerTest`, `VendorRepositoryTest` | ✅ 9 + 6 + 8 passing |
-| **Backend total** | | **✅ 64/64** |
-| Frontend | `validation.test.js`, `Pagination.test.jsx`, `VendorListPage.test.jsx`, `VendorFormPage.test.jsx` (`npm test`) | ✅ 23/23 passing |
+| Backend | `ItemServiceTest`, `ItemControllerTest`, `ItemRepositoryTest` | ✅ 12 + 6 + 12 passing |
+| **Backend total** | | **✅ 94/94** |
+| Frontend | validation, Pagination, vendor list/form, item form logic, item list/form (`npm test`) | ✅ 39/39 passing |
