@@ -1,0 +1,58 @@
+package com.finbooks.invoice;
+
+import java.math.BigDecimal;
+import java.time.Instant;
+import java.time.LocalDate;
+import java.util.List;
+
+/** One invoice with its lines (GET /api/invoices/{id}, create, update). */
+public record InvoiceResponse(
+        Long id,
+        String invoiceNumber,
+        InvoiceStatus status,
+        LocalDate invoiceDate,
+        LocalDate dueDate,
+        Long customerId,
+        String customerName,
+        String customerGstin,
+        String billingAddressLine1,
+        String billingAddressLine2,
+        String billingCity,
+        String billingPostalCode,
+        String placeOfSupply,
+        BigDecimal subtotal,
+        BigDecimal cgstAmount,
+        BigDecimal sgstAmount,
+        BigDecimal igstAmount,
+        BigDecimal total,
+        String notes,
+        List<InvoiceLineResponse> lines,
+        Instant createdAt,
+        Instant updatedAt) {
+
+    public static InvoiceResponse from(Invoice invoice) {
+        return new InvoiceResponse(
+                invoice.getId(),
+                invoice.getInvoiceNumber(),
+                invoice.getStatus(),
+                invoice.getInvoiceDate(),
+                invoice.getDueDate(),
+                invoice.getCustomer().getId(),
+                invoice.getCustomerName(),
+                invoice.getCustomerGstin(),
+                invoice.getBillingAddressLine1(),
+                invoice.getBillingAddressLine2(),
+                invoice.getBillingCity(),
+                invoice.getBillingPostalCode(),
+                invoice.getPlaceOfSupply(),
+                invoice.getSubtotal(),
+                invoice.getCgstAmount(),
+                invoice.getSgstAmount(),
+                invoice.getIgstAmount(),
+                invoice.getTotal(),
+                invoice.getNotes(),
+                invoice.getLines().stream().map(InvoiceLineResponse::from).toList(),
+                invoice.getCreatedAt(),
+                invoice.getUpdatedAt());
+    }
+}

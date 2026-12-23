@@ -39,7 +39,8 @@ backend/src/main/java/com/finbooks/
 ├── customer/                  CRUD, search, filters, paging         ✅ built
 ├── vendor/                    CRUD, search, paging                  ✅ built
 ├── item/                      goods/services, HSN/SAC, price, GST rate ✅ built
-├── invoice/   payment/  expense/
+├── invoice/                   draft invoices, GST calculation    🔄 drafts built
+├── payment/  expense/
 ├── accounting/                chart of accounts, journals        Phase 9
 └── reports/
 ```

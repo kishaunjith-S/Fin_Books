@@ -1,0 +1,247 @@
+package com.finbooks.invoice;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.when;
+
+import java.math.BigDecimal;
+import java.time.LocalDate;
+import java.util.List;
+import java.util.Optional;
+
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.Mock;
+import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Sort;
+
+import com.finbooks.common.exception.BadRequestException;
+import com.finbooks.common.exception.ResourceNotFoundException;
+import com.finbooks.customer.Customer;
+import com.finbooks.customer.CustomerService;
+import com.finbooks.customer.CustomerType;
+import com.finbooks.item.Item;
+import com.finbooks.item.ItemService;
+import com.finbooks.item.ItemType;
+import com.finbooks.organization.CurrentOrganizationProvider;
+import com.finbooks.organization.Organization;
+import com.finbooks.organization.OrganizationService;
+
+/** Unit tests for InvoiceService: Mockito mocks, no Spring, no database. */
+@ExtendWith(MockitoExtension.class)
+class InvoiceServiceTest {
+
+    private static final Long ORG_ID = 1L;
+    private static final LocalDate DEC_23 = LocalDate.of(2026, 12, 23);
+
+    @Mock
+    private InvoiceRepository invoiceRepository;
+
+    @Mock
+    private CustomerService customerService;
+
+    @Mock
+    private ItemService itemService;
+
+    @Mock
+    private OrganizationService organizationService;
+
+    private InvoiceService invoiceService;
+    private Organization organization;
+    private Customer acme;
+    private Item pen;
+
+    @BeforeEach
+    void setUp() {
+        invoiceService = new InvoiceService(invoiceRepository, customerService, itemService,
+                organizationService, new CurrentOrganizationProvider(ORG_ID));
+        organization = new Organization("Demo Company", null, "29", "INR");
+
+        acme = new Customer(organization);
+        acme.setCustomerType(CustomerType.BUSINESS);
+        acme.setDisplayName("Acme Private Limited");
+        acme.setGstin("29ABCDE1234F1Z5");
+        acme.setStateCode("29");
+        acme.setBillingCity("Bengaluru");
+        acme.setPaymentTermsDays((short) 30);
+
+        pen = new Item(organization);
+        pen.setItemType(ItemType.GOODS);
+        pen.setName("Ball Pen");
+        pen.setHsnSacCode("9608");
+        pen.setUnit("pcs");
+        pen.setSellingPrice(new BigDecimal("12.50"));
+        pen.setGstRate(new BigDecimal("18.00"));
+    }
+
+    private static InvoiceLineRequest itemLine(Long itemId, String quantity) {
+        return new InvoiceLineRequest(itemId, null, null, null, null, new BigDecimal(quantity), null, null);
+    }
+
+    private static InvoiceRequest request(String placeOfSupply, LocalDate dueDate, InvoiceLineRequest... lines) {
+        return new InvoiceRequest(75L, DEC_23, dueDate, placeOfSupply, null, List.of(lines));
+    }
+
+    /** Stubs for a create that reaches save(); organization state is Karnataka (29). */
+    private void readyToSave() {
+        when(organizationService.getCurrentOrganizationReference()).thenReturn(organization);
+        when(organizationService.getCurrentStateCode()).thenReturn("29");
+        when(customerService.getCustomerForInvoice(75L)).thenReturn(acme);
+        when(invoiceRepository.save(any(Invoice.class))).thenAnswer(invocation -> invocation.getArgument(0));
+    }
+
+    @Test
+    void createCopiesCustomerAndItemAndChargesCgstSgstInTheSameState() {
+        readyToSave();
+        when(itemService.getItemForInvoice(5L)).thenReturn(pen);
+
+        InvoiceResponse invoice = invoiceService.createInvoice(request(null, null, itemLine(5L, "100")));
+
+        assertThat(invoice.status()).isEqualTo(InvoiceStatus.DRAFT);
+        assertThat(invoice.invoiceNumber()).isNull();
+        assertThat(invoice.customerName()).isEqualTo("Acme Private Limited");
+        assertThat(invoice.billingCity()).isEqualTo("Bengaluru");
+        assertThat(invoice.placeOfSupply()).isEqualTo("29");            // from the customer
+        assertThat(invoice.dueDate()).isEqualTo(DEC_23.plusDays(30));    // the customer's terms
+
+        InvoiceLineResponse line = invoice.lines().getFirst();
+        assertThat(line.lineNumber()).isEqualTo(1);
+        assertThat(line.name()).isEqualTo("Ball Pen");
+        assertThat(line.hsnSacCode()).isEqualTo("9608");
+        assertThat(line.unitPrice()).isEqualByComparingTo("12.50");
+
+        // 100 x 12.50 = 1250.00; 18% same state = 112.50 CGST + 112.50 SGST.
+        assertThat(invoice.subtotal()).isEqualByComparingTo("1250.00");
+        assertThat(invoice.cgstAmount()).isEqualByComparingTo("112.50");
+        assertThat(invoice.sgstAmount()).isEqualByComparingTo("112.50");
+        assertThat(invoice.igstAmount()).isEqualByComparingTo("0");
+        assertThat(invoice.total()).isEqualByComparingTo("1475.00");
+    }
+
+    @Test
+    void anotherPlaceOfSupplyChargesIgst() {
+        readyToSave();
+        when(itemService.getItemForInvoice(5L)).thenReturn(pen);
+
+        InvoiceResponse invoice = invoiceService.createInvoice(request("27", null, itemLine(5L, "100")));
+
+        assertThat(invoice.placeOfSupply()).isEqualTo("27");
+        assertThat(invoice.igstAmount()).isEqualByComparingTo("225.00");
+        assertThat(invoice.cgstAmount()).isEqualByComparingTo("0");
+        assertThat(invoice.total()).isEqualByComparingTo("1475.00");
+    }
+
+    @Test
+    void valuesTypedOnTheLineOverrideTheItem() {
+        readyToSave();
+        when(itemService.getItemForInvoice(5L)).thenReturn(pen);
+        InvoiceLineRequest discounted = new InvoiceLineRequest(5L, "Ball Pen (box of 10)", null, null, "box",
+                new BigDecimal("2"), new BigDecimal("110.00"), null);
+
+        InvoiceLineResponse line = invoiceService.createInvoice(request(null, null, discounted)).lines().getFirst();
+
+        assertThat(line.name()).isEqualTo("Ball Pen (box of 10)");
+        assertThat(line.unit()).isEqualTo("box");
+        assertThat(line.unitPrice()).isEqualByComparingTo("110.00");
+        assertThat(line.gstRate()).isEqualByComparingTo("18.00");   // not typed: from the item
+        assertThat(line.amount()).isEqualByComparingTo("220.00");
+    }
+
+    @Test
+    void oneOffLineWithoutAnItemNeedsNamePriceAndRate() {
+        when(organizationService.getCurrentOrganizationReference()).thenReturn(organization);
+        when(customerService.getCustomerForInvoice(75L)).thenReturn(acme);
+        InvoiceLineRequest noPrice = new InvoiceLineRequest(null, "Delivery", null, null, null,
+                BigDecimal.ONE, null, new BigDecimal("18"));
+
+        assertThatThrownBy(() -> invoiceService.createInvoice(request(null, null, noPrice)))
+                .isInstanceOf(BadRequestException.class)
+                .hasMessageStartingWith("Line 1:");
+        verify(invoiceRepository, never()).save(any());
+    }
+
+    @Test
+    void inactiveCustomerCannotBeInvoiced() {
+        when(organizationService.getCurrentOrganizationReference()).thenReturn(organization);
+        acme.deactivate();
+        when(customerService.getCustomerForInvoice(75L)).thenReturn(acme);
+
+        assertThatThrownBy(() -> invoiceService.createInvoice(request(null, null, itemLine(5L, "1"))))
+                .isInstanceOf(BadRequestException.class)
+                .hasMessage("Customer 'Acme Private Limited' is inactive");
+        verify(invoiceRepository, never()).save(any());
+    }
+
+    @Test
+    void inactiveItemCannotBeInvoiced() {
+        when(organizationService.getCurrentOrganizationReference()).thenReturn(organization);
+        when(customerService.getCustomerForInvoice(75L)).thenReturn(acme);
+        pen.deactivate();
+        when(itemService.getItemForInvoice(5L)).thenReturn(pen);
+
+        assertThatThrownBy(() -> invoiceService.createInvoice(request(null, null, itemLine(5L, "1"))))
+                .isInstanceOf(BadRequestException.class)
+                .hasMessage("Line 1: item 'Ball Pen' is inactive");
+    }
+
+    @Test
+    void dueDateBeforeInvoiceDateIsRejected() {
+        when(organizationService.getCurrentOrganizationReference()).thenReturn(organization);
+        when(customerService.getCustomerForInvoice(75L)).thenReturn(acme);
+
+        assertThatThrownBy(() -> invoiceService.createInvoice(
+                request(null, DEC_23.minusDays(1), itemLine(5L, "1"))))
+                .isInstanceOf(BadRequestException.class)
+                .hasMessageContaining("due date");
+    }
+
+    @Test
+    void updateReplacesTheLinesAndRecalculates() {
+        when(organizationService.getCurrentStateCode()).thenReturn("29");
+        when(customerService.getCustomerForInvoice(75L)).thenReturn(acme);
+        when(itemService.getItemForInvoice(5L)).thenReturn(pen);
+        Invoice existing = new Invoice(organization);
+        existing.billTo(acme);
+        when(invoiceRepository.findByIdAndOrganizationId(9L, ORG_ID)).thenReturn(Optional.of(existing));
+
+        InvoiceResponse updated = invoiceService.updateInvoice(9L,
+                request(null, null, itemLine(5L, "1"), itemLine(5L, "3")));
+
+        assertThat(updated.lines()).extracting(InvoiceLineResponse::lineNumber).containsExactly(1, 2);
+        assertThat(updated.subtotal()).isEqualByComparingTo("50.00");   // 4 x 12.50
+        verify(invoiceRepository).flush();
+    }
+
+    @Test
+    void invoiceOfAnotherOrganizationIsNotFound() {
+        when(invoiceRepository.findByIdAndOrganizationId(99L, ORG_ID)).thenReturn(Optional.empty());
+
+        assertThatThrownBy(() -> invoiceService.getInvoice(99L))
+                .isInstanceOf(ResourceNotFoundException.class)
+                .hasMessage("Invoice with id 99 was not found");
+    }
+
+    @Test
+    void deleteRemovesADraft() {
+        Invoice draft = new Invoice(organization);
+        when(invoiceRepository.findByIdAndOrganizationId(9L, ORG_ID)).thenReturn(Optional.of(draft));
+
+        invoiceService.deleteInvoice(9L);
+
+        verify(invoiceRepository).delete(draft);
+    }
+
+    @Test
+    void listRejectsSortingByUnknownField() {
+        PageRequest pageable = PageRequest.of(0, 20, Sort.by("customer"));
+
+        assertThatThrownBy(() -> invoiceService.listInvoices(null, null, null, pageable))
+                .isInstanceOf(BadRequestException.class)
+                .hasMessageContaining("customer");
+    }
+}

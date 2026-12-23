@@ -131,6 +131,15 @@ public class CustomerService {
         customerRepository.delete(findCustomer(id));
     }
 
+    /**
+     * For the invoice module: the customer entity, so an invoice can link to it and copy
+     * its details. Backend-internal: never returned by a controller. Same 404 rule as above.
+     */
+    @Transactional(readOnly = true)
+    public Customer getCustomerForInvoice(Long id) {
+        return findCustomer(id);
+    }
+
     // --- helpers ---
 
     /** Only finds customers of the current organization; others look "not found" (404, not 403). */

@@ -139,12 +139,51 @@ Design notes:
 - Deleting is allowed while an item is unused; invoice lines will block it with a foreign key (409) from the invoices migration onwards.
 - Left out on purpose: stock tracking, purchase price (Phase 6), tax-inclusive prices, price lists.
 
+### invoices and invoice_items (V6)
+
+Sales invoices and their lines. The Java entity for a line is `InvoiceLine`, so it is not confused with `Item`.
+
+Life cycle: `DRAFT` (editable, deletable, no number) → `ISSUED` (numbered, locked) → `PARTIALLY_PAID` / `PAID` (Phase 6); an issued invoice can be `VOID`ed and keeps its number. "Overdue" is not stored: it is due date passed + money still owed, worked out when needed.
+
+**invoices**
+
+| Column | Type | Rules | Notes |
+|---|---|---|---|
+| `id`, `organization_id` | | as every table | |
+| `customer_id` | `BIGINT` | `NOT NULL`, FK → `customers` `RESTRICT` | blocks deleting an invoiced customer (409) |
+| `invoice_number` | `VARCHAR(16)` | NULL exactly when `DRAFT`; unique per organization | GST: consecutive, ≤ 16 characters; given on issue |
+| `status` | `VARCHAR(15)` | `DRAFT`, `ISSUED`, `PARTIALLY_PAID`, `PAID`, `VOID` | Java enum `InvoiceStatus` |
+| `invoice_date`, `due_date` | `DATE` | `due_date >= invoice_date` | due date defaults to invoice date + customer's terms |
+| `customer_name`, `customer_gstin`, `billing_*` | text | | copied from the customer on every draft save |
+| `place_of_supply` | `VARCHAR(2)` | two digits | defaults to the customer's state |
+| `subtotal`, `cgst_amount`, `sgst_amount`, `igst_amount`, `total` | `NUMERIC(15,2)` | ≥ 0; never CGST/SGST and IGST together; `total` = the sum | calculated by the backend only |
+| `notes` | `VARCHAR(1000)` | | |
+
+**invoice_items**
+
+| Column | Type | Rules | Notes |
+|---|---|---|---|
+| `invoice_id` | `BIGINT` | FK → `invoices` `ON DELETE CASCADE` | no `organization_id`: always read through its invoice |
+| `line_number` | `SMALLINT` | > 0; unique per invoice, `DEFERRABLE INITIALLY DEFERRED` | |
+| `item_id` | `BIGINT` | nullable, FK → `items` `RESTRICT` | NULL = one-off line |
+| `name`, `description`, `hsn_sac_code`, `unit` | text | name not blank | copied from the item; typed values override |
+| `quantity` | `NUMERIC(12,3)` | > 0 | |
+| `unit_price`, `gst_rate` | `NUMERIC(15,2)`, `NUMERIC(5,2)` | ≥ 0, rate 0–100 | |
+| `amount`, `cgst_amount`, `sgst_amount`, `igst_amount` | `NUMERIC(15,2)` | ≥ 0; CGST/SGST or IGST | per-line GST, rounded `HALF_UP` to the paisa |
+
+Indexes: `ix_invoices_organization_id_invoice_date` (the list, newest first); `ix_invoices_customer_id` and `ix_invoice_items_item_id`, because PostgreSQL does not index foreign key columns itself and deleting a customer or item would otherwise scan every invoice.
+
+Design notes:
+- **Totals are stored**, so an issued invoice never changes if the rounding code changes. Two checks keep them honest: `total = subtotal + cgst + sgst + igst`, and CGST/SGST and IGST are never both non-zero.
+- **GST is per line, rounded per half.** Same state: CGST = SGST = amount × rate/2 %, each rounded; different state: IGST = amount × rate %. So 5% of ₹0.10 is ₹0.01 as IGST but ₹0.00 + ₹0.00 as CGST + SGST — the same as other GST software.
+- **Deferred unique line numbers:** saving a draft replaces its lines, and Hibernate inserts the new lines before deleting the old ones. The constraint is checked at commit, when the old rows are gone.
+
 ## 5. Planned tables by phase
 
 | Phase | Tables |
 |---|---|
 | 3 | `organizations` ✅, `customers` ✅, `vendors` ✅ |
-| 5 | `items` ✅, `invoices`, `invoice_items`, invoice number sequences |
+| 5 | `items` ✅, `invoices` ✅, `invoice_items` ✅, invoice number sequences |
 | 6 | `payments`, `payment_allocations`, `expenses`, `expense_categories` |
 | 7 | `users`, roles / memberships |
 | 9 | `accounts` (chart of accounts), `journal_entries`, `journal_lines` |

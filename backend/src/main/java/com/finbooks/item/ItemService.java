@@ -132,6 +132,12 @@ public class ItemService {
         itemRepository.delete(findItem(id));
     }
 
+    /** For the invoice module: the item entity, so a line can link to it and copy its details. */
+    @Transactional(readOnly = true)
+    public Item getItemForInvoice(Long id) {
+        return findItem(id);
+    }
+
     // --- helpers ---
 
     /** Only finds items of the current organization; others look "not found" (404, not 403). */

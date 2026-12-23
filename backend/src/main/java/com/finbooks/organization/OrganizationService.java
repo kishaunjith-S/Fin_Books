@@ -54,6 +54,12 @@ public class OrganizationService {
         return organizationRepository.getReferenceById(currentOrganizationProvider.getCurrentOrganizationId());
     }
 
+    /** The current organization's GST state code: decides CGST + SGST or IGST on invoices. */
+    @Transactional(readOnly = true)
+    public String getCurrentStateCode() {
+        return findCurrentOrganization().getStateCode();
+    }
+
     private Organization findCurrentOrganization() {
         Long organizationId = currentOrganizationProvider.getCurrentOrganizationId();
         return organizationRepository.findById(organizationId)

@@ -1,0 +1,208 @@
+package com.finbooks.invoice;
+
+import java.math.BigDecimal;
+import java.math.RoundingMode;
+import java.time.LocalDate;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Set;
+
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
+import org.springframework.data.domain.Sort;
+import org.springframework.data.jpa.domain.Specification;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+import com.finbooks.common.exception.BadRequestException;
+import com.finbooks.common.exception.ConflictException;
+import com.finbooks.common.exception.ResourceNotFoundException;
+import com.finbooks.common.response.PageResponse;
+import com.finbooks.customer.Customer;
+import com.finbooks.customer.CustomerService;
+import com.finbooks.item.Item;
+import com.finbooks.item.ItemService;
+import com.finbooks.organization.CurrentOrganizationProvider;
+import com.finbooks.organization.OrganizationService;
+
+/**
+ * Business rules for invoices. Every operation is limited to the current organization.
+ * Customers and items are read through their services (never their repositories), so
+ * their rules, including the organization check, live in one place.
+ */
+@Service
+public class InvoiceService {
+
+    private static final Set<String> SORTABLE_FIELDS =
+            Set.of("id", "invoiceDate", "dueDate", "invoiceNumber", "customerName", "total", "createdAt");
+
+    private final InvoiceRepository invoiceRepository;
+    private final CustomerService customerService;
+    private final ItemService itemService;
+    private final OrganizationService organizationService;
+    private final CurrentOrganizationProvider currentOrganizationProvider;
+
+    public InvoiceService(
+            InvoiceRepository invoiceRepository,
+            CustomerService customerService,
+            ItemService itemService,
+            OrganizationService organizationService,
+            CurrentOrganizationProvider currentOrganizationProvider) {
+        this.invoiceRepository = invoiceRepository;
+        this.customerService = customerService;
+        this.itemService = itemService;
+        this.organizationService = organizationService;
+        this.currentOrganizationProvider = currentOrganizationProvider;
+    }
+
+    @Transactional(readOnly = true)
+    public PageResponse<InvoiceSummaryResponse> listInvoices(
+            String search, InvoiceStatus status, Long customerId, Pageable pageable) {
+        checkSortFields(pageable.getSort());
+
+        List<Specification<Invoice>> conditions = new ArrayList<>();
+        conditions.add(InvoiceSpecifications.belongsTo(currentOrganizationId()));
+        if (search != null && !search.isBlank()) {
+            conditions.add(InvoiceSpecifications.matchesSearch(search));
+        }
+        if (status != null) {
+            conditions.add(InvoiceSpecifications.hasStatus(status));
+        }
+        if (customerId != null) {
+            conditions.add(InvoiceSpecifications.forCustomer(customerId));
+        }
+
+        Page<Invoice> page = invoiceRepository.findAll(Specification.allOf(conditions), pageable);
+        return PageResponse.from(page, InvoiceSummaryResponse::from);
+    }
+
+    @Transactional(readOnly = true)
+    public InvoiceResponse getInvoice(Long id) {
+        return InvoiceResponse.from(findInvoice(id));
+    }
+
+    @Transactional
+    public InvoiceResponse createInvoice(InvoiceRequest request) {
+        Invoice invoice = new Invoice(organizationService.getCurrentOrganizationReference());
+        fillDraft(invoice, request);
+        return InvoiceResponse.from(invoiceRepository.save(invoice));
+    }
+
+    @Transactional
+    public InvoiceResponse updateInvoice(Long id, InvoiceRequest request) {
+        Invoice invoice = findInvoice(id);
+        requireDraft(invoice);
+        fillDraft(invoice, request);
+        // Flush: deletes the old lines, inserts the new ones and runs @PreUpdate now,
+        // so the response has the new line ids and updatedAt.
+        invoiceRepository.flush();
+        return InvoiceResponse.from(invoice);
+    }
+
+    /** Only drafts can be deleted; an issued invoice is voided instead (keeps its number). */
+    @Transactional
+    public void deleteInvoice(Long id) {
+        Invoice invoice = findInvoice(id);
+        requireDraft(invoice);
+        invoiceRepository.delete(invoice);
+    }
+
+    // --- building a draft from the request ---
+
+    private void fillDraft(Invoice invoice, InvoiceRequest request) {
+        Customer customer = customerService.getCustomerForInvoice(request.customerId());
+        if (!customer.isActive()) {
+            throw new BadRequestException("Customer '" + customer.getDisplayName() + "' is inactive");
+        }
+        invoice.billTo(customer);
+
+        LocalDate invoiceDate = request.invoiceDate();
+        LocalDate dueDate = request.dueDate() != null
+                ? request.dueDate()
+                : invoiceDate.plusDays(customer.getPaymentTermsDays());
+        if (dueDate.isBefore(invoiceDate)) {
+            throw new BadRequestException("The due date cannot be before the invoice date");
+        }
+        invoice.setDates(invoiceDate, dueDate);
+
+        String placeOfSupply = firstNonBlank(request.placeOfSupply(), customer.getStateCode());
+        invoice.setPlaceOfSupply(placeOfSupply);
+        invoice.setNotes(blankToNull(request.notes()));
+
+        List<InvoiceLine> lines = new ArrayList<>();
+        for (int i = 0; i < request.lines().size(); i++) {
+            lines.add(toLine(request.lines().get(i), i + 1));
+        }
+        boolean sameState = placeOfSupply.equals(organizationService.getCurrentStateCode());
+        invoice.replaceLines(lines, sameState);
+    }
+
+    /** A request line -> an entity line, filling empty fields from the chosen item. */
+    private InvoiceLine toLine(InvoiceLineRequest request, int lineNumber) {
+        Item item = null;
+        if (request.itemId() != null) {
+            item = itemService.getItemForInvoice(request.itemId());
+            if (!item.isActive()) {
+                throw new BadRequestException("Line " + lineNumber + ": item '" + item.getName() + "' is inactive");
+            }
+        }
+
+        String name = firstNonBlank(request.name(), item == null ? null : item.getName());
+        BigDecimal unitPrice = request.unitPrice() != null ? request.unitPrice()
+                : item == null ? null : item.getSellingPrice();
+        BigDecimal gstRate = request.gstRate() != null ? request.gstRate()
+                : item == null ? null : item.getGstRate();
+        if (name == null || unitPrice == null || gstRate == null) {
+            throw new BadRequestException(
+                    "Line " + lineNumber + ": choose an item, or enter a name, unit price and GST rate");
+        }
+
+        return new InvoiceLine(
+                item,
+                name,
+                firstNonBlank(request.description(), item == null ? null : item.getDescription()),
+                firstNonBlank(request.hsnSacCode(), item == null ? null : item.getHsnSacCode()),
+                firstNonBlank(request.unit(), item == null ? null : item.getUnit()),
+                request.quantity(),
+                // Two decimals, as stored (250 -> 250.00), so the response matches the database.
+                // @Digits already allows no more than two, so nothing is ever rounded away here.
+                unitPrice.setScale(2, RoundingMode.UNNECESSARY),
+                gstRate.setScale(2, RoundingMode.UNNECESSARY));
+    }
+
+    // --- helpers ---
+
+    private Invoice findInvoice(Long id) {
+        return invoiceRepository.findByIdAndOrganizationId(id, currentOrganizationId())
+                .orElseThrow(() -> new ResourceNotFoundException("Invoice", id));
+    }
+
+    private static void requireDraft(Invoice invoice) {
+        if (!invoice.isDraft()) {
+            throw new ConflictException("Invoice " + invoice.getInvoiceNumber() + " is "
+                    + invoice.getStatus() + "; only draft invoices can be changed or deleted");
+        }
+    }
+
+    private Long currentOrganizationId() {
+        return currentOrganizationProvider.getCurrentOrganizationId();
+    }
+
+    private static void checkSortFields(Sort sort) {
+        for (Sort.Order order : sort) {
+            if (!SORTABLE_FIELDS.contains(order.getProperty())) {
+                throw new BadRequestException(
+                        "Cannot sort by '" + order.getProperty() + "'. Allowed: " + SORTABLE_FIELDS);
+            }
+        }
+    }
+
+    private static String firstNonBlank(String preferred, String fallback) {
+        String value = blankToNull(preferred);
+        return value != null ? value : blankToNull(fallback);
+    }
+
+    private static String blankToNull(String value) {
+        return (value == null || value.isBlank()) ? null : value.trim();
+    }
+}
