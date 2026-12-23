@@ -105,6 +105,12 @@ public class Invoice {
     @Column(name = "notes", length = 1000)
     private String notes;
 
+    @Column(name = "issued_at")
+    private Instant issuedAt;
+
+    @Column(name = "voided_at")
+    private Instant voidedAt;
+
     @Column(name = "created_at", nullable = false, updatable = false)
     private Instant createdAt;
 
@@ -184,6 +190,27 @@ public class Invoice {
         sgstAmount = sum(lines, InvoiceLine::getSgstAmount);
         igstAmount = sum(lines, InvoiceLine::getIgstAmount);
         total = subtotal.add(cgstAmount).add(sgstAmount).add(igstAmount);
+    }
+
+    // --- Status changes (the service checks first and gives a clear 409) ---
+
+    /** DRAFT -> ISSUED with its number. From now on the invoice is locked. */
+    public void issue(String number, Instant now) {
+        if (status != InvoiceStatus.DRAFT) {
+            throw new IllegalStateException("Only a draft can be issued, this invoice is " + status);
+        }
+        this.invoiceNumber = number;
+        this.status = InvoiceStatus.ISSUED;
+        this.issuedAt = now;
+    }
+
+    /** ISSUED -> VOID. Keeps the number and the amounts. ("void" itself is a Java keyword.) */
+    public void markVoid(Instant now) {
+        if (status != InvoiceStatus.ISSUED) {
+            throw new IllegalStateException("Only an issued invoice can be voided, this invoice is " + status);
+        }
+        this.status = InvoiceStatus.VOID;
+        this.voidedAt = now;
     }
 
     public boolean isDraft() {
@@ -275,6 +302,14 @@ public class Invoice {
 
     public String getNotes() {
         return notes;
+    }
+
+    public Instant getIssuedAt() {
+        return issuedAt;
+    }
+
+    public Instant getVoidedAt() {
+        return voidedAt;
     }
 
     public Instant getCreatedAt() {

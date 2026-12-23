@@ -178,12 +178,27 @@ Design notes:
 - **GST is per line, rounded per half.** Same state: CGST = SGST = amount × rate/2 %, each rounded; different state: IGST = amount × rate %. So 5% of ₹0.10 is ₹0.01 as IGST but ₹0.00 + ₹0.00 as CGST + SGST — the same as other GST software.
 - **Deferred unique line numbers:** saving a draft replaces its lines, and Hibernate inserts the new lines before deleting the old ones. The constraint is checked at commit, when the old rows are gone.
 
+### invoice_number_sequences (V7) and invoice status timestamps
+
+One counter row per organization: `organization_id` (primary key, FK → `organizations`), `prefix` (`VARCHAR(10)`, default `'INV-'`), `next_number` (`BIGINT`, default 1, > 0). The row is created on the organization's first issue with `INSERT … ON CONFLICT DO NOTHING`. Numbers look like `INV-000001` (10 characters; GST allows 16).
+
+V7 also adds `invoices.issued_at` (set exactly when the status is not `DRAFT`) and `invoices.voided_at` (set exactly when the status is `VOID`), each with a check constraint.
+
+How issuing stays consecutive with no duplicates and no gaps:
+1. Lock the invoice row (`SELECT … FOR UPDATE`) and check it is a draft. Without this lock, two clicks on one draft both see `DRAFT`, both take a number, and the first number is lost.
+2. Lock the organization's counter row, take `next_number`, add one.
+3. Save the invoice with the number; commit releases both locks.
+
+A second issue in the same organization waits at step 2 and then reads the updated counter. A failure anywhere rolls the counter back with everything else. Locks are always taken in the same order (invoice, then counter), so two requests cannot deadlock. A PostgreSQL `SEQUENCE` was rejected because it never takes back a number from a failed transaction, which would leave gaps.
+
+`InvoiceIssueConcurrencyTest` proves both locks: removing the counter lock makes concurrent issues collide on the unique number; removing the invoice lock makes a double-issued draft skip `INV-000001`.
+
 ## 5. Planned tables by phase
 
 | Phase | Tables |
 |---|---|
 | 3 | `organizations` ✅, `customers` ✅, `vendors` ✅ |
-| 5 | `items` ✅, `invoices` ✅, `invoice_items` ✅, invoice number sequences |
+| 5 | `items` ✅, `invoices` ✅, `invoice_items` ✅, `invoice_number_sequences` ✅ |
 | 6 | `payments`, `payment_allocations`, `expenses`, `expense_categories` |
 | 7 | `users`, roles / memberships |
 | 9 | `accounts` (chart of accounts), `journal_entries`, `journal_lines` |

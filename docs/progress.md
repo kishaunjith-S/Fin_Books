@@ -11,8 +11,8 @@ Last updated: 2026-12-23
 | Phase 4 | **Frontend foundation, complete** |
 | Done in Phase 4 | React Router, Tailwind CSS, app layout (sidebar + top bar), customer list screen (search, type/status filters, paging, filters in the URL), customer create/edit form (client + server validation, activate/deactivate, delete), vendor list and form screens on shared hooks, frontend tests (Vitest + React Testing Library) |
 | Phase 5 | **Invoicing, in progress** |
-| Done in Phase 5 | Items (table, API, screens); invoice tables (V6) and draft invoices API with server-side GST |
-| Exact next step | To be confirmed: invoice numbering: issue a draft (consecutive number per organization, safe under concurrent requests) and void an issued invoice |
+| Done in Phase 5 | Items (table, API, screens); invoice tables (V6) and draft invoices API with server-side GST; invoice numbering (V7): issue and void |
+| Exact next step | To be confirmed: GST rules: no GST for an organization without a GSTIN, and GSTIN first two digits must match the state code |
 
 ## Roadmap
 
@@ -22,7 +22,7 @@ Last updated: 2026-12-23
 | 2 | Spring Boot fundamentals (DI, layers, DTOs, exceptions, validation) | ✅ Complete (practised through the Organization and Customer modules) |
 | 3 | Organizations, customers, vendors | ✅ Complete |
 | 4 | Frontend foundation (routing, layout, Tailwind, customer/vendor screens) | ✅ Complete |
-| 5 | Invoicing (items, GST, numbering, PDF) | 🔄 In progress (items, draft invoices done) |
+| 5 | Invoicing (items, GST, numbering, PDF) | 🔄 In progress (items, invoice API with numbering done) |
 | 6 | Payments and expenses | Not started |
 | 7 | Authentication and security (JWT, roles, organization isolation) | Not started |
 | 8 | Dashboard and reports | Not started |
@@ -72,7 +72,8 @@ Last updated: 2026-12-23
 | Item module: entity, repository, specifications, DTOs (`BigDecimal` money), service (code ↔ type rule, 409 duplicates), controller `/api/items` | 12 service + 6 controller tests; live: price `"0.10"` stored exactly, service with HSN code → 400 | (this commit) |
 | Item list and form screens; `useRecordForm` gains `toRequest` and `nameOf` options; ₹ formatting with Indian grouping | 16 new Vitest tests (the SAC rule was checked to make 2 of them fail when removed); browser: create service, list, 409 duplicate name on edit; customer edit title re-checked; lint + build pass | `6a27dad` |
 | `invoices` + `invoice_items` tables (V6): statuses, number only when issued, copied customer/item details, stored totals with add-up and CGST/SGST-or-IGST checks, deferred unique line numbers, foreign-key indexes | Flyway applied v6; Hibernate `validate` passes; 7 repository tests (lines saved in order, lines replaced, cascade delete, invoiced customer and item cannot be deleted, bad totals and numbered draft rejected) | (this commit) |
-| `GstCalculator` (per-line CGST + SGST or IGST, HALF_UP to the paisa) and draft invoice API `/api/invoices` (list, get, create, update, delete; lines default from the item; inactive customer/item and due date before invoice date rejected) | 7 calculator tests written first; 11 service + 6 controller tests; live: draft with item, overridden and one-off lines, CGST + SGST, edit to another state → IGST, deleting the invoiced customer → 409 | (this commit) |
+| `GstCalculator` (per-line CGST + SGST or IGST, HALF_UP to the paisa) and draft invoice API `/api/invoices` (list, get, create, update, delete; lines default from the item; inactive customer/item and due date before invoice date rejected) | 7 calculator tests written first; 11 service + 6 controller tests; live: draft with item, overridden and one-off lines, CGST + SGST, edit to another state → IGST, deleting the invoiced customer → 409 | `639ac79` |
+| Invoice numbering (V7): `invoice_number_sequences` counter locked with `SELECT … FOR UPDATE`, invoice row locked for every change, `POST /api/invoices/{id}/issue` and `/void`, `issued_at` / `voided_at` with checks | 7 new service + 2 controller + 3 repository tests; `InvoiceIssueConcurrencyTest` (8 drafts issued at once get INV-000001…8; one draft issued twice at once is issued once); removing either lock was checked to make it fail; live: issue → INV-000001, re-issue/edit/delete → 409, void a draft → 409, issue + void → VOID keeps INV-000002 | (this commit) |
 
 ## Dependencies introduced
 
@@ -100,7 +101,6 @@ Last updated: 2026-12-23
 | No check that a GSTIN's first two digits match the organization's `state_code` | Add as a business rule when GST logic arrives in Phase 5 |
 | Deleting an item or customer used on invoices returns the generic 409 "This change conflicts with existing data." | Give a specific message when invoices exist |
 | An organization without a GSTIN (the seeded Demo Company) still charges GST on invoices; unregistered businesses may not | GST rules step of Phase 5 |
-| The draft-only rule for update/delete has no test yet: no invoice can leave DRAFT until issuing exists | Test it with the issue step |
 | Mockito "self-attaching" warning when running tests | Configure Mockito as a Java agent when Mockito tests are added |
 | Customer pages have no tests of their own | They use the same hooks and components as the vendor pages, which are tested; add customer-specific tests if their behaviour diverges |
 | No CORS configuration (dev proxy only) | Needed only if frontend and backend are deployed on different domains |
@@ -119,6 +119,7 @@ Last updated: 2026-12-23
 | Backend | `CustomerRepositoryTest` (`@DataJpaTest`, real PostgreSQL, rolled back) | ✅ 9/9 passing |
 | Backend | `VendorServiceTest`, `VendorControllerTest`, `VendorRepositoryTest` | ✅ 9 + 6 + 8 passing |
 | Backend | `ItemServiceTest`, `ItemControllerTest`, `ItemRepositoryTest` | ✅ 12 + 6 + 12 passing |
-| Backend | `GstCalculatorTest`, `InvoiceServiceTest`, `InvoiceControllerTest`, `InvoiceRepositoryTest` | ✅ 7 + 11 + 6 + 7 passing |
-| **Backend total** | | **✅ 125/125** |
+| Backend | `GstCalculatorTest`, `InvoiceServiceTest`, `InvoiceControllerTest`, `InvoiceRepositoryTest` | ✅ 7 + 18 + 8 + 10 passing |
+| Backend | `InvoiceIssueConcurrencyTest` (`@SpringBootTest`, real commits, own organization, cleans up) | ✅ 2/2 passing |
+| **Backend total** | | **✅ 139/139** |
 | Frontend | validation, Pagination, vendor list/form, item form logic, item list/form (`npm test`) | ✅ 39/39 passing |

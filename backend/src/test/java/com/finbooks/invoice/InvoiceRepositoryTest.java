@@ -4,6 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import java.math.BigDecimal;
+import java.time.Instant;
 import java.time.LocalDate;
 import java.util.List;
 
@@ -47,6 +48,9 @@ class InvoiceRepositoryTest {
 
     @Autowired
     private OrganizationRepository organizationRepository;
+
+    @Autowired
+    private InvoiceNumberSequenceRepository sequenceRepository;
 
     @Autowired
     private EntityManager entityManager;
@@ -166,6 +170,44 @@ class InvoiceRepositoryTest {
         Invoice saved = draft(penLine("1"));
 
         assertThatThrownBy(() -> jdbc.update("UPDATE invoices SET total = total + 1 WHERE id = ?", saved.getId()))
+                .isInstanceOf(DataIntegrityViolationException.class);
+    }
+
+    @Test
+    void counterStartsAtOneAndIsCreatedOnlyOnce() {
+        sequenceRepository.createIfMissing(org.getId());
+        sequenceRepository.createIfMissing(org.getId());   // ON CONFLICT DO NOTHING: no error
+
+        InvoiceNumberSequence sequence = sequenceRepository.findForUpdate(org.getId()).orElseThrow();
+        assertThat(sequence.getPrefix()).isEqualTo("INV-");
+        assertThat(sequence.takeNextNumber()).isEqualTo("INV-000001");
+        assertThat(sequence.takeNextNumber()).isEqualTo("INV-000002");
+        sequenceRepository.flush();
+
+        entityManager.clear();
+        assertThat(sequenceRepository.findById(org.getId()).orElseThrow().getNextNumber()).isEqualTo(3);
+    }
+
+    @Test
+    void issuedAndVoidedInvoicesAreSaved() {
+        Invoice invoice = draft(penLine("1"));
+        invoice.issue("INV-000001", Instant.now());
+        invoiceRepository.flush();
+        invoice.markVoid(Instant.now());
+        invoiceRepository.flush();
+
+        Invoice loaded = reload(invoice.getId());
+        assertThat(loaded.getStatus()).isEqualTo(InvoiceStatus.VOID);
+        assertThat(loaded.getInvoiceNumber()).isEqualTo("INV-000001");
+        assertThat(loaded.getIssuedAt()).isNotNull();
+    }
+
+    @Test
+    void databaseRejectsAnIssuedInvoiceWithoutIssuedAt() {
+        Invoice saved = draft(penLine("1"));
+
+        assertThatThrownBy(() -> jdbc.update(
+                "UPDATE invoices SET status = 'ISSUED', invoice_number = 'INV-000001' WHERE id = ?", saved.getId()))
                 .isInstanceOf(DataIntegrityViolationException.class);
     }
 

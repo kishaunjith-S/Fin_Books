@@ -27,6 +27,8 @@ public record InvoiceResponse(
         BigDecimal total,
         String notes,
         List<InvoiceLineResponse> lines,
+        Instant issuedAt,
+        Instant voidedAt,
         Instant createdAt,
         Instant updatedAt) {
 
@@ -52,6 +54,8 @@ public record InvoiceResponse(
                 invoice.getTotal(),
                 invoice.getNotes(),
                 invoice.getLines().stream().map(InvoiceLineResponse::from).toList(),
+                invoice.getIssuedAt(),
+                invoice.getVoidedAt(),
                 invoice.getCreatedAt(),
                 invoice.getUpdatedAt());
     }

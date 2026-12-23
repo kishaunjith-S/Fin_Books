@@ -8,6 +8,7 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 import java.math.BigDecimal;
+import java.time.Instant;
 import java.time.LocalDate;
 import java.util.List;
 import java.util.Optional;
@@ -21,6 +22,7 @@ import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Sort;
 
 import com.finbooks.common.exception.BadRequestException;
+import com.finbooks.common.exception.ConflictException;
 import com.finbooks.common.exception.ResourceNotFoundException;
 import com.finbooks.customer.Customer;
 import com.finbooks.customer.CustomerService;
@@ -43,6 +45,9 @@ class InvoiceServiceTest {
     private InvoiceRepository invoiceRepository;
 
     @Mock
+    private InvoiceNumberGenerator numberGenerator;
+
+    @Mock
     private CustomerService customerService;
 
     @Mock
@@ -58,7 +63,7 @@ class InvoiceServiceTest {
 
     @BeforeEach
     void setUp() {
-        invoiceService = new InvoiceService(invoiceRepository, customerService, itemService,
+        invoiceService = new InvoiceService(invoiceRepository, numberGenerator, customerService, itemService,
                 organizationService, new CurrentOrganizationProvider(ORG_ID));
         organization = new Organization("Demo Company", null, "29", "INR");
 
@@ -207,7 +212,7 @@ class InvoiceServiceTest {
         when(itemService.getItemForInvoice(5L)).thenReturn(pen);
         Invoice existing = new Invoice(organization);
         existing.billTo(acme);
-        when(invoiceRepository.findByIdAndOrganizationId(9L, ORG_ID)).thenReturn(Optional.of(existing));
+        when(invoiceRepository.findForUpdate(9L, ORG_ID)).thenReturn(Optional.of(existing));
 
         InvoiceResponse updated = invoiceService.updateInvoice(9L,
                 request(null, null, itemLine(5L, "1"), itemLine(5L, "3")));
@@ -229,11 +234,102 @@ class InvoiceServiceTest {
     @Test
     void deleteRemovesADraft() {
         Invoice draft = new Invoice(organization);
-        when(invoiceRepository.findByIdAndOrganizationId(9L, ORG_ID)).thenReturn(Optional.of(draft));
+        when(invoiceRepository.findForUpdate(9L, ORG_ID)).thenReturn(Optional.of(draft));
 
         invoiceService.deleteInvoice(9L);
 
         verify(invoiceRepository).delete(draft);
+    }
+
+    // --- issue and void ---
+
+    private Invoice draftFor(Customer customer) {
+        Invoice invoice = new Invoice(organization);
+        invoice.billTo(customer);
+        return invoice;
+    }
+
+    private Invoice issued(String number) {
+        Invoice invoice = draftFor(acme);
+        invoice.issue(number, Instant.parse("2026-12-23T10:00:00Z"));
+        return invoice;
+    }
+
+    @Test
+    void issueGivesTheDraftTheNextNumber() {
+        when(invoiceRepository.findForUpdate(9L, ORG_ID)).thenReturn(Optional.of(draftFor(acme)));
+        when(numberGenerator.nextNumber(ORG_ID)).thenReturn("INV-000007");
+
+        InvoiceResponse invoice = invoiceService.issueInvoice(9L);
+
+        assertThat(invoice.status()).isEqualTo(InvoiceStatus.ISSUED);
+        assertThat(invoice.invoiceNumber()).isEqualTo("INV-000007");
+        assertThat(invoice.issuedAt()).isNotNull();
+        verify(invoiceRepository).flush();
+    }
+
+    @Test
+    void issuingTwiceIsRejectedWithoutTakingANumber() {
+        when(invoiceRepository.findForUpdate(9L, ORG_ID)).thenReturn(Optional.of(issued("INV-000001")));
+
+        assertThatThrownBy(() -> invoiceService.issueInvoice(9L))
+                .isInstanceOf(ConflictException.class)
+                .hasMessage("Invoice INV-000001 is already ISSUED");
+        verify(numberGenerator, never()).nextNumber(any());
+    }
+
+    @Test
+    void draftForAnInactiveCustomerCannotBeIssued() {
+        acme.deactivate();
+        when(invoiceRepository.findForUpdate(9L, ORG_ID)).thenReturn(Optional.of(draftFor(acme)));
+
+        assertThatThrownBy(() -> invoiceService.issueInvoice(9L))
+                .isInstanceOf(BadRequestException.class)
+                .hasMessageContaining("inactive");
+        verify(numberGenerator, never()).nextNumber(any());
+    }
+
+    @Test
+    void issuedInvoiceCannotBeEditedOrDeleted() {
+        when(invoiceRepository.findForUpdate(9L, ORG_ID)).thenReturn(Optional.of(issued("INV-000001")));
+
+        assertThatThrownBy(() -> invoiceService.updateInvoice(9L, request(null, null, itemLine(5L, "1"))))
+                .isInstanceOf(ConflictException.class)
+                .hasMessage("Invoice INV-000001 is ISSUED; only draft invoices can be changed or deleted");
+        assertThatThrownBy(() -> invoiceService.deleteInvoice(9L))
+                .isInstanceOf(ConflictException.class);
+        verify(invoiceRepository, never()).delete(any(Invoice.class));
+    }
+
+    @Test
+    void voidKeepsTheNumber() {
+        when(invoiceRepository.findForUpdate(9L, ORG_ID)).thenReturn(Optional.of(issued("INV-000001")));
+
+        InvoiceResponse invoice = invoiceService.voidInvoice(9L);
+
+        assertThat(invoice.status()).isEqualTo(InvoiceStatus.VOID);
+        assertThat(invoice.invoiceNumber()).isEqualTo("INV-000001");
+        assertThat(invoice.voidedAt()).isNotNull();
+    }
+
+    @Test
+    void draftCannotBeVoided() {
+        when(invoiceRepository.findForUpdate(9L, ORG_ID)).thenReturn(Optional.of(draftFor(acme)));
+
+        assertThatThrownBy(() -> invoiceService.voidInvoice(9L))
+                .isInstanceOf(ConflictException.class)
+                .hasMessageContaining("delete it instead");
+    }
+
+    @Test
+    void voidedInvoiceCannotBeVoidedAgain() {
+        Invoice voided = issued("INV-000001");
+        voided.markVoid(Instant.now());
+        when(invoiceRepository.findForUpdate(9L, ORG_ID)).thenReturn(Optional.of(voided));
+
+        assertThatThrownBy(() -> invoiceService.voidInvoice(9L))
+                .isInstanceOf(ConflictException.class)
+                .hasMessageContaining("VOID");
     }
 
     @Test

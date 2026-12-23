@@ -2,6 +2,7 @@ package com.finbooks.invoice;
 
 import java.math.BigDecimal;
 import java.math.RoundingMode;
+import java.time.Instant;
 import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.List;
@@ -37,6 +38,7 @@ public class InvoiceService {
             Set.of("id", "invoiceDate", "dueDate", "invoiceNumber", "customerName", "total", "createdAt");
 
     private final InvoiceRepository invoiceRepository;
+    private final InvoiceNumberGenerator numberGenerator;
     private final CustomerService customerService;
     private final ItemService itemService;
     private final OrganizationService organizationService;
@@ -44,11 +46,13 @@ public class InvoiceService {
 
     public InvoiceService(
             InvoiceRepository invoiceRepository,
+            InvoiceNumberGenerator numberGenerator,
             CustomerService customerService,
             ItemService itemService,
             OrganizationService organizationService,
             CurrentOrganizationProvider currentOrganizationProvider) {
         this.invoiceRepository = invoiceRepository;
+        this.numberGenerator = numberGenerator;
         this.customerService = customerService;
         this.itemService = itemService;
         this.organizationService = organizationService;
@@ -90,7 +94,7 @@ public class InvoiceService {
 
     @Transactional
     public InvoiceResponse updateInvoice(Long id, InvoiceRequest request) {
-        Invoice invoice = findInvoice(id);
+        Invoice invoice = findInvoiceForUpdate(id);
         requireDraft(invoice);
         fillDraft(invoice, request);
         // Flush: deletes the old lines, inserts the new ones and runs @PreUpdate now,
@@ -102,9 +106,42 @@ public class InvoiceService {
     /** Only drafts can be deleted; an issued invoice is voided instead (keeps its number). */
     @Transactional
     public void deleteInvoice(Long id) {
-        Invoice invoice = findInvoice(id);
+        Invoice invoice = findInvoiceForUpdate(id);
         requireDraft(invoice);
         invoiceRepository.delete(invoice);
+    }
+
+    /**
+     * DRAFT -> ISSUED with the next number. Locks are taken in a fixed order, invoice
+     * first, then the counter, so two requests can never each hold one and wait for the
+     * other (a deadlock).
+     */
+    @Transactional
+    public InvoiceResponse issueInvoice(Long id) {
+        Invoice invoice = findInvoiceForUpdate(id);
+        if (!invoice.isDraft()) {
+            throw new ConflictException("Invoice " + invoice.getInvoiceNumber() + " is already " + invoice.getStatus());
+        }
+        if (!invoice.getCustomer().isActive()) {
+            throw new BadRequestException("Customer '" + invoice.getCustomerName() + "' is inactive");
+        }
+
+        invoice.issue(numberGenerator.nextNumber(currentOrganizationId()), Instant.now());
+        invoiceRepository.flush();
+        return InvoiceResponse.from(invoice);
+    }
+
+    /** ISSUED -> VOID. The number and amounts stay, so the sequence has no gaps. */
+    @Transactional
+    public InvoiceResponse voidInvoice(Long id) {
+        Invoice invoice = findInvoiceForUpdate(id);
+        if (invoice.getStatus() != InvoiceStatus.ISSUED) {
+            String which = invoice.isDraft() ? "a draft; delete it instead" : invoice.getStatus().toString();
+            throw new ConflictException("Only issued invoices can be voided; this invoice is " + which);
+        }
+        invoice.markVoid(Instant.now());
+        invoiceRepository.flush();
+        return InvoiceResponse.from(invoice);
     }
 
     // --- building a draft from the request ---
@@ -174,6 +211,11 @@ public class InvoiceService {
 
     private Invoice findInvoice(Long id) {
         return invoiceRepository.findByIdAndOrganizationId(id, currentOrganizationId())
+                .orElseThrow(() -> new ResourceNotFoundException("Invoice", id));
+    }
+
+    private Invoice findInvoiceForUpdate(Long id) {
+        return invoiceRepository.findForUpdate(id, currentOrganizationId())
                 .orElseThrow(() -> new ResourceNotFoundException("Invoice", id));
     }
 

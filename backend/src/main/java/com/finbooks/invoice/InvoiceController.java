@@ -59,6 +59,16 @@ public class InvoiceController {
         return invoiceService.updateInvoice(id, request);
     }
 
+    @PostMapping("/{id}/issue")
+    public InvoiceResponse issueInvoice(@PathVariable Long id) {
+        return invoiceService.issueInvoice(id);
+    }
+
+    @PostMapping("/{id}/void")
+    public InvoiceResponse voidInvoice(@PathVariable Long id) {
+        return invoiceService.voidInvoice(id);
+    }
+
     @DeleteMapping("/{id}")
     @ResponseStatus(HttpStatus.NO_CONTENT)
     public void deleteInvoice(@PathVariable Long id) {
