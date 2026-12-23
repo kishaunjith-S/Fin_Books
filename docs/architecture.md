@@ -111,13 +111,17 @@ frontend/src/
 ├── api/
 │   ├── client.js             shared Axios instance (baseURL /api); JWT interceptor goes here in Phase 7
 │   ├── errors.js             Problem Details → message for the user
-│   └── customers.js          one file of API functions per backend module
+│   ├── customers.js          one file of API functions per backend module
+│   └── vendors.js
 ├── components/
 │   ├── layout/               AppLayout (frame + <Outlet/>), Sidebar
-│   ├── form/                 FormField (label + input + error), shared input classes
+│   ├── form/                 FormField, StateSelect, RecordFormLayout (+ FormSection)
+│   ├── list/                 ListPageHeader, Pagination, shared table/filter classes
+│   ├── Alert.jsx
 │   └── StatusBadge.jsx
 ├── constants/                fixed reference data (GST state codes)
-├── hooks/                    reusable hooks (useDebouncedValue)
+├── hooks/                    usePagedList (URL filters + fetch + paging), useRecordForm (load/validate/save/delete), useDebouncedValue
+├── utils/                    validation.js: shared contact checks, API → form value conversion
 └── pages/                    one component per screen; folders per module (customers/, ...)
 ```
 
@@ -127,6 +131,7 @@ Conventions:
 - Styling is Tailwind utility classes only; shared colours are tokens in `@theme`.
 - Forms validate in the browser for quick feedback, then show the backend's `fieldErrors` (400) next to the matching inputs and other Problem Details (409, 404) above the form. The backend stays the real check.
 - Create and edit share one form page (`/customers/new`, `/customers/:id`).
+- A new record screen = an API file, a `xxxForm.js` (empty values, validator, API map) and two thin pages using `usePagedList` / `useRecordForm`.
 
 ## 9. Local development
 

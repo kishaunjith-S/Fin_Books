@@ -5,6 +5,8 @@ import NotFoundPage from './pages/NotFoundPage'
 import ComingSoonPage from './pages/ComingSoonPage'
 import CustomerFormPage from './pages/customers/CustomerFormPage'
 import CustomerListPage from './pages/customers/CustomerListPage'
+import VendorFormPage from './pages/vendors/VendorFormPage'
+import VendorListPage from './pages/vendors/VendorListPage'
 
 // The route table: which page renders for which URL.
 // Routes nested inside <AppLayout> render in its <Outlet />, so every page
@@ -17,7 +19,9 @@ function App() {
         <Route path="customers" element={<CustomerListPage />} />
         <Route path="customers/new" element={<CustomerFormPage />} />
         <Route path="customers/:id" element={<CustomerFormPage />} />
-        <Route path="vendors" element={<ComingSoonPage title="Vendors" />} />
+        <Route path="vendors" element={<VendorListPage />} />
+        <Route path="vendors/new" element={<VendorFormPage />} />
+        <Route path="vendors/:id" element={<VendorFormPage />} />
         <Route path="items" element={<ComingSoonPage title="Items" />} />
         <Route path="invoices" element={<ComingSoonPage title="Invoices" />} />
         <Route path="expenses" element={<ComingSoonPage title="Expenses" />} />
