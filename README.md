@@ -16,6 +16,10 @@
 
 </div>
 
+<p align="center">
+  <img src="docs/images/dashboard.png" alt="The Fin_Books dashboard: receivables, overdue invoices, this month's sales and expenses, profit for the financial year and a 12-month chart" width="900">
+</p>
+
 ---
 
 ## Why Fin_Books
@@ -55,6 +59,16 @@ Small businesses in India need three things from their accounts: invoices that g
 - Roles checked by the server on every request, not just hidden buttons
 - An **Activity page** with an append-only audit log of every change
 - Short-lived login tokens with rotating refresh, login lockout, rate limits, and strict browser security headers (CSP, HSTS)
+
+## Screenshots
+
+| | |
+|---|---|
+| <img src="docs/images/invoice.png" alt="A tax invoice to a customer in another state, with IGST worked out per line" width="440"><br>**GST invoice:** IGST for a customer in another state, worked out line by line | <img src="docs/images/invoices.png" alt="The invoice list with draft, issued, overdue and paid invoices and their balances" width="440"><br>**Invoices:** drafts, issued, overdue and paid at a glance |
+| <img src="docs/images/profit-and-loss.png" alt="The profit and loss report for the financial year, read from the ledger" width="440"><br>**Profit and loss** for any period, straight from the ledger | <img src="docs/images/balance-sheet.png" alt="The balance sheet: assets, GST liabilities and equity" width="440"><br>**Balance sheet:** assets always equal liabilities plus equity |
+| <img src="docs/images/activity.png" alt="The Activity page: an audit log of invoices issued, payments recorded and journals posted" width="440"><br>**Activity:** every change, who made it and when | |
+
+<sub>Screenshots use a fictional company and made-up figures.</sub>
 
 ## Built to production standards
 
