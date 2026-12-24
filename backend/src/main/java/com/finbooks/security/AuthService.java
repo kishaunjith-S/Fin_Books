@@ -13,6 +13,9 @@ import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import com.finbooks.audit.AuditAction;
+import com.finbooks.audit.AuditEntity;
+import com.finbooks.audit.AuditLog;
 import com.finbooks.common.crypto.SecureTokens;
 import com.finbooks.common.exception.BadRequestException;
 import com.finbooks.common.exception.ConflictException;
@@ -57,6 +60,7 @@ public class AuthService {
     private final TokenService tokenService;
     private final PasswordEncoder passwordEncoder;
     private final Clock clock;
+    private final AuditLog auditLog;
     private final Duration refreshTokenLifetime;
 
     // Checked against when the email is unknown, so an unknown email takes as long to
@@ -74,6 +78,7 @@ public class AuthService {
             TokenService tokenService,
             PasswordEncoder passwordEncoder,
             Clock clock,
+            AuditLog auditLog,
             @Value("${finbooks.auth.refresh-token-days}") long refreshTokenDays) {
         this.userRepository = userRepository;
         this.memberRepository = memberRepository;
@@ -85,6 +90,7 @@ public class AuthService {
         this.tokenService = tokenService;
         this.passwordEncoder = passwordEncoder;
         this.clock = clock;
+        this.auditLog = auditLog;
         this.refreshTokenLifetime = Duration.ofDays(refreshTokenDays);
         this.dummyPasswordHash = passwordEncoder.encode(randomToken());
     }
@@ -109,6 +115,8 @@ public class AuthService {
         User user = userRepository.save(
                 new User(email, passwordEncoder.encode(request.password()), request.fullName().trim()));
         OrganizationMember member = memberRepository.save(new OrganizationMember(organization, user, Role.ADMIN));
+        auditLog.recordFor(organization.getId(), user.getId(), AuditAction.ORGANIZATION_CREATED, AuditEntity.ORGANIZATION,
+                organization.getId(), user.getFullName() + " (" + email + ") created " + organization.getName());
         user.recordSuccessfulLogin(clock.instant());
         return startSession(member);
     }

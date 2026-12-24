@@ -14,6 +14,9 @@ import org.springframework.data.jpa.domain.Specification;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import com.finbooks.audit.AuditAction;
+import com.finbooks.audit.AuditEntity;
+import com.finbooks.audit.AuditLog;
 import com.finbooks.common.exception.BadRequestException;
 import com.finbooks.common.exception.ResourceNotFoundException;
 import com.finbooks.common.response.PageResponse;
@@ -46,6 +49,7 @@ public class ExpenseService {
     private final OrganizationService organizationService;
     private final CurrentOrganizationProvider currentOrganizationProvider;
     private final LedgerService ledgerService;
+    private final AuditLog auditLog;
 
     public ExpenseService(
             ExpenseRepository expenseRepository,
@@ -53,13 +57,15 @@ public class ExpenseService {
             VendorService vendorService,
             OrganizationService organizationService,
             CurrentOrganizationProvider currentOrganizationProvider,
-            LedgerService ledgerService) {
+            LedgerService ledgerService,
+            AuditLog auditLog) {
         this.expenseRepository = expenseRepository;
         this.categoryService = categoryService;
         this.vendorService = vendorService;
         this.organizationService = organizationService;
         this.currentOrganizationProvider = currentOrganizationProvider;
         this.ledgerService = ledgerService;
+        this.auditLog = auditLog;
     }
 
     @Transactional(readOnly = true)
@@ -104,6 +110,8 @@ public class ExpenseService {
         Expense saved = expenseRepository.save(expense);
         ledgerService.post(EntryKind.EXPENSE_RECORDED, saved.getId(), saved.getExpenseDate(), describe(saved),
                 postings(saved));
+        auditLog.record(AuditAction.EXPENSE_RECORDED, AuditEntity.EXPENSE, saved.getId(),
+                "Recorded " + AuditLog.money(saved.getTotal()) + " " + describe(saved));
         return ExpenseResponse.from(saved);
     }
 
@@ -114,6 +122,8 @@ public class ExpenseService {
         expenseRepository.flush(); // runs @PreUpdate now, so the response shows the new updatedAt
         ledgerService.repost(EntryKind.EXPENSE_RECORDED, expense.getId(), EntryKind.EXPENSE_REVERSED,
                 expense.getExpenseDate(), describe(expense), postings(expense));
+        auditLog.record(AuditAction.EXPENSE_UPDATED, AuditEntity.EXPENSE, expense.getId(),
+                "Changed " + describe(expense) + ", now " + AuditLog.money(expense.getTotal()));
         return ExpenseResponse.from(expense);
     }
 
@@ -122,6 +132,8 @@ public class ExpenseService {
         Expense expense = findExpense(id);
         ledgerService.reverse(EntryKind.EXPENSE_RECORDED, id, EntryKind.EXPENSE_REVERSED,
                 "Deleted: " + describe(expense));
+        auditLog.record(AuditAction.EXPENSE_DELETED, AuditEntity.EXPENSE, id,
+                "Deleted " + AuditLog.money(expense.getTotal()) + " " + describe(expense) + " of " + expense.getExpenseDate());
         expenseRepository.delete(expense);
     }
 

@@ -4,6 +4,8 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.never;
+import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.ArgumentMatchers.isNull;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
@@ -20,6 +22,9 @@ import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Sort;
 import org.springframework.test.util.ReflectionTestUtils;
 
+import com.finbooks.audit.AuditAction;
+import com.finbooks.audit.AuditEntity;
+import com.finbooks.audit.AuditLog;
 import com.finbooks.ledger.LedgerService;
 import com.finbooks.common.exception.BadRequestException;
 import com.finbooks.common.exception.ResourceNotFoundException;
@@ -46,6 +51,9 @@ class ExpenseServiceTest {
     private LedgerService ledgerService;
 
     @Mock
+    private AuditLog auditLog;
+
+    @Mock
     private ExpenseRepository expenseRepository;
 
     @Mock
@@ -64,7 +72,7 @@ class ExpenseServiceTest {
     @BeforeEach
     void setUp() {
         expenseService = new ExpenseService(expenseRepository, categoryService, vendorService,
-                organizationService, () -> ORG_ID, ledgerService);
+                organizationService, () -> ORG_ID, ledgerService, auditLog);
         organization = new Organization("Demo Company", null, "29", "INR");
         travel = category(3L, "Travel");
     }
@@ -111,6 +119,8 @@ class ExpenseServiceTest {
         assertThat(saved.description()).isEqualTo("Laptop");
         assertThat(saved.reference()).isNull();
         assertThat(saved.vendorName()).isEqualTo("Vendor 8");
+        verify(auditLog).record(eq(AuditAction.EXPENSE_RECORDED), eq(AuditEntity.EXPENSE), isNull(),
+                eq("Recorded ₹1,180.00 Expense: Travel - Laptop"));
     }
 
     @Test

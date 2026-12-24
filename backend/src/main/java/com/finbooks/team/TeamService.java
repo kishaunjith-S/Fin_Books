@@ -10,6 +10,9 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 
+import com.finbooks.audit.AuditAction;
+import com.finbooks.audit.AuditEntity;
+import com.finbooks.audit.AuditLog;
 import com.finbooks.common.crypto.SecureTokens;
 import com.finbooks.common.exception.BadRequestException;
 import com.finbooks.common.exception.ConflictException;
@@ -44,6 +47,7 @@ public class TeamService {
     private final CurrentOrganizationProvider currentOrganizationProvider;
     private final CurrentUserProvider currentUserProvider;
     private final Clock clock;
+    private final AuditLog auditLog;
 
     public TeamService(
             OrganizationMemberRepository memberRepository,
@@ -52,7 +56,8 @@ public class TeamService {
             OrganizationService organizationService,
             CurrentOrganizationProvider currentOrganizationProvider,
             CurrentUserProvider currentUserProvider,
-            Clock clock) {
+            Clock clock,
+            AuditLog auditLog) {
         this.memberRepository = memberRepository;
         this.invitationRepository = invitationRepository;
         this.userRepository = userRepository;
@@ -60,6 +65,7 @@ public class TeamService {
         this.currentOrganizationProvider = currentOrganizationProvider;
         this.currentUserProvider = currentUserProvider;
         this.clock = clock;
+        this.auditLog = auditLog;
     }
 
     // --- members ---
@@ -84,7 +90,12 @@ public class TeamService {
         if (member.getRole() == Role.ADMIN && newRole != Role.ADMIN) {
             requireAnotherAdmin();
         }
+        Role oldRole = member.getRole();
         member.changeRole(newRole);
+        if (oldRole != newRole) {
+            auditLog.record(AuditAction.MEMBER_ROLE_CHANGED, AuditEntity.MEMBER, member.getId(), "Changed "
+                    + who(member.getUser()) + " from " + label(oldRole) + " to " + label(newRole));
+        }
         return TeamMemberResponse.from(member);
     }
 
@@ -99,6 +110,8 @@ public class TeamService {
         if (member.getRole() == Role.ADMIN) {
             requireAnotherAdmin();
         }
+        auditLog.record(AuditAction.MEMBER_REMOVED, AuditEntity.MEMBER, member.getId(),
+                "Removed " + who(member.getUser()) + " (" + label(member.getRole()) + ") from the organization");
         memberRepository.delete(member);
     }
 
@@ -130,6 +143,8 @@ public class TeamService {
         OrganizationInvitation invitation = invitationRepository.save(new OrganizationInvitation(
                 organizationService.getCurrentOrganizationReference(), email, request.role(), inviter,
                 SecureTokens.hash(token), now, now.plus(INVITATION_LIFETIME)));
+        auditLog.record(AuditAction.MEMBER_INVITED, AuditEntity.INVITATION, invitation.getId(),
+                "Invited " + email + " as " + label(request.role()));
         return InvitationResponse.from(invitation, now, token);
     }
 
@@ -145,7 +160,10 @@ public class TeamService {
 
     @Transactional
     public void cancelInvitation(Long invitationId) {
-        findOpenInvitation(invitationId).cancel(clock.instant());
+        OrganizationInvitation invitation = findOpenInvitation(invitationId);
+        invitation.cancel(clock.instant());
+        auditLog.record(AuditAction.INVITATION_CANCELLED, AuditEntity.INVITATION, invitation.getId(),
+                "Cancelled the invitation for " + invitation.getEmail());
     }
 
     // --- invitations (invited person's side; public endpoints in AuthController) ---
@@ -177,11 +195,28 @@ public class TeamService {
         Long organizationId = invitation.getOrganization().getId();
         // Already a member (for example added by a second invitation)? Keep the role they have.
         return memberRepository.findByUserIdAndOrganizationId(user.getId(), organizationId)
-                .orElseGet(() -> memberRepository.save(
-                        new OrganizationMember(invitation.getOrganization(), user, invitation.getRole())));
+                .orElseGet(() -> {
+                    OrganizationMember member = memberRepository.save(
+                            new OrganizationMember(invitation.getOrganization(), user, invitation.getRole()));
+                    // Nobody is logged in to this organization yet, so it is named here.
+                    auditLog.recordFor(organizationId, user.getId(), AuditAction.MEMBER_JOINED, AuditEntity.MEMBER,
+                            member.getId(), who(user) + " joined as " + label(invitation.getRole()));
+                    return member;
+                });
     }
 
     // --- helpers ---
+
+    /** "Asha Rao (asha@example.com)", for the audit log. */
+    private static String who(User user) {
+        return user.getFullName() + " (" + user.getEmail() + ")";
+    }
+
+    /** ACCOUNTANT -> "Accountant". */
+    private static String label(Role role) {
+        String name = role.name();
+        return name.charAt(0) + name.substring(1).toLowerCase(java.util.Locale.ROOT);
+    }
 
     private boolean usable(OrganizationInvitation invitation) {
         return invitation.isOpen() && !invitation.isExpired(clock.instant());

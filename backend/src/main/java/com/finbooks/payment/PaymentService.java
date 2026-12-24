@@ -16,6 +16,9 @@ import org.springframework.data.jpa.domain.Specification;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import com.finbooks.audit.AuditAction;
+import com.finbooks.audit.AuditEntity;
+import com.finbooks.audit.AuditLog;
 import com.finbooks.common.exception.BadRequestException;
 import com.finbooks.common.exception.ResourceNotFoundException;
 import com.finbooks.common.payment.PaymentMode;
@@ -46,6 +49,7 @@ public class PaymentService {
     private final OrganizationService organizationService;
     private final CurrentOrganizationProvider currentOrganizationProvider;
     private final LedgerService ledgerService;
+    private final AuditLog auditLog;
 
     public PaymentService(
             PaymentRepository paymentRepository,
@@ -53,13 +57,15 @@ public class PaymentService {
             CustomerService customerService,
             OrganizationService organizationService,
             CurrentOrganizationProvider currentOrganizationProvider,
-            LedgerService ledgerService) {
+            LedgerService ledgerService,
+            AuditLog auditLog) {
         this.paymentRepository = paymentRepository;
         this.invoiceService = invoiceService;
         this.customerService = customerService;
         this.organizationService = organizationService;
         this.currentOrganizationProvider = currentOrganizationProvider;
         this.ledgerService = ledgerService;
+        this.auditLog = auditLog;
     }
 
     @Transactional(readOnly = true)
@@ -137,6 +143,8 @@ public class PaymentService {
                 "Payment from " + customer.getDisplayName(), List.of(
                         Posting.debit(SystemAccount.forPaymentMode(saved.getMode()), amount),
                         Posting.credit(SystemAccount.RECEIVABLE, amount)));
+        auditLog.record(AuditAction.PAYMENT_RECORDED, AuditEntity.PAYMENT, saved.getId(),
+                "Recorded " + AuditLog.money(amount) + " received from " + customer.getDisplayName());
         return PaymentResponse.from(saved);
     }
 
@@ -151,6 +159,9 @@ public class PaymentService {
         invoiceService.reversePayment(shares);
         ledgerService.reverse(EntryKind.PAYMENT_RECEIVED, payment.getId(), EntryKind.PAYMENT_DELETED,
                 "Payment from " + payment.getCustomer().getDisplayName() + " deleted");
+        auditLog.record(AuditAction.PAYMENT_DELETED, AuditEntity.PAYMENT, payment.getId(), "Deleted the payment of "
+                + AuditLog.money(payment.getAmount()) + " from " + payment.getCustomer().getDisplayName()
+                + " received on " + payment.getPaymentDate());
 
         paymentRepository.delete(payment);
     }

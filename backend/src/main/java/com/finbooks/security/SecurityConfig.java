@@ -29,6 +29,7 @@ import org.springframework.security.oauth2.jwt.NimbusJwtEncoder;
 import org.springframework.security.web.AuthenticationEntryPoint;
 import org.springframework.security.web.SecurityFilterChain;
 import org.springframework.security.web.access.AccessDeniedHandler;
+import org.springframework.security.web.header.writers.ReferrerPolicyHeaderWriter.ReferrerPolicy;
 
 import com.nimbusds.jose.jwk.source.ImmutableSecret;
 
@@ -54,11 +55,29 @@ public class SecurityConfig {
     };
 
     /**
+     * Only this address, for everything. The React build has no inline scripts or styles
+     * (React's style={{...}} goes through the DOM, which a policy does not block); data: is for
+     * small images the build may inline; frame-ancestors 'none' stops other sites framing us.
+     */
+    static final String CONTENT_SECURITY_POLICY = String.join("; ",
+            "default-src 'self'",
+            "script-src 'self'",
+            "style-src 'self'",
+            "img-src 'self' data:",
+            "font-src 'self'",
+            "connect-src 'self'",
+            "object-src 'none'",
+            "base-uri 'self'",
+            "form-action 'self'",
+            "frame-ancestors 'none'");
+
+    /**
      * Who may call what, checked top to bottom; the first matching line decides.
      *
      *   public URLs and invitation links    anyone
      *   other /api/auth/** (me, switch)     any logged-in member
      *   /api/team/invitations/**            ADMIN (lists emails and makes links)
+     *   /api/audit-events                   ADMIN (who did what, across the organization)
      *   any other GET                       any member, VIEWER included
      *   /api/team/**, /api/organization     ADMIN (changes to the team and settings)
      *   any other /api/** change            ADMIN or ACCOUNTANT
@@ -70,6 +89,7 @@ public class SecurityConfig {
      * comes from the database on every request (MembershipCheck).
      * RoleRulesTest walks every endpoint in the app against this table.
      */
+
     @Bean
     SecurityFilterChain apiSecurity(HttpSecurity http, MembershipCheck membershipCheck)
             throws Exception {
@@ -80,6 +100,7 @@ public class SecurityConfig {
                         .requestMatchers(HttpMethod.POST, "/api/auth/invitations/*/accept").permitAll()
                         .requestMatchers("/api/auth/**").authenticated()
                         .requestMatchers("/api/team/invitations", "/api/team/invitations/**").hasRole("ADMIN")
+                        .requestMatchers("/api/audit-events", "/api/audit-events/**").hasRole("ADMIN")
                         .requestMatchers(HttpMethod.GET, "/api/**").authenticated()
                         .requestMatchers("/api/team/**", "/api/organization").hasRole("ADMIN")
                         .requestMatchers("/api/**").hasAnyRole("ADMIN", "ACCOUNTANT")
@@ -95,6 +116,18 @@ public class SecurityConfig {
                 // The one cookie (the refresh token) is SameSite=Strict and only sent to
                 // /api/auth, so a request started by another site never carries it.
                 .csrf(AbstractHttpConfigurer::disable)
+                .headers(headers -> headers
+                        // The browser runs only scripts, styles, images and requests from this
+                        // address: injected <script> tags, inline handlers and calls to other
+                        // sites are refused even if some text slipped through unescaped.
+                        .contentSecurityPolicy(csp -> csp.policyDirectives(CONTENT_SECURITY_POLICY))
+                        // HTTPS only for a year once seen over HTTPS. Spring sends it only on
+                        // secure requests; behind the host's proxy, X-Forwarded-Proto says so.
+                        .httpStrictTransportSecurity(hsts -> hsts.includeSubDomains(true).maxAgeInSeconds(31_536_000))
+                        // Invitation links carry their token in the URL: never pass it on.
+                        .referrerPolicy(referrer -> referrer.policy(ReferrerPolicy.NO_REFERRER))
+                        .permissionsPolicyHeader(permissions -> permissions
+                                .policy("camera=(), microphone=(), geolocation=(), payment=()")))
                 .oauth2ResourceServer(oauth -> oauth
                         .jwt(jwt -> jwt.jwtAuthenticationConverter(membershipCheck::authenticate))
                         .authenticationEntryPoint(unauthorized())

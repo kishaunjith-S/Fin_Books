@@ -6,6 +6,9 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 
+import com.finbooks.audit.AuditAction;
+import com.finbooks.audit.AuditEntity;
+import com.finbooks.audit.AuditLog;
 import com.finbooks.common.exception.ConflictException;
 import com.finbooks.common.exception.ResourceNotFoundException;
 
@@ -15,12 +18,15 @@ public class OrganizationService {
 
     private final OrganizationRepository organizationRepository;
     private final CurrentOrganizationProvider currentOrganizationProvider;
+    private final AuditLog auditLog;
 
     public OrganizationService(
             OrganizationRepository organizationRepository,
-            CurrentOrganizationProvider currentOrganizationProvider) {
+            CurrentOrganizationProvider currentOrganizationProvider,
+            AuditLog auditLog) {
         this.organizationRepository = organizationRepository;
         this.currentOrganizationProvider = currentOrganizationProvider;
+        this.auditLog = auditLog;
     }
 
     @Transactional(readOnly = true)
@@ -37,7 +43,13 @@ public class OrganizationService {
             throw new ConflictException("Another organization is already registered with GSTIN " + gstin);
         }
 
+        String before = describe(organization);
         organization.updateProfile(request.name().trim(), gstin, request.stateCode());
+        String after = describe(organization);
+        if (!after.equals(before)) {
+            auditLog.record(AuditAction.ORGANIZATION_UPDATED, AuditEntity.ORGANIZATION, organization.getId(),
+                    "Changed the organization from " + before + " to " + after);
+        }
 
         // No save() call: the entity was loaded inside this transaction, so Hibernate
         // tracks it and writes the changes with an UPDATE when the transaction commits
@@ -92,5 +104,11 @@ public class OrganizationService {
             return null;
         }
         return gstin.trim().toUpperCase(Locale.ROOT);
+    }
+
+    /** "Asha Traders (GSTIN 29ABCDE1234F1Z5, state 29)", for the audit log. */
+    private static String describe(Organization organization) {
+        return organization.getName() + " (" + (organization.getGstin() == null ? "no GSTIN" : "GSTIN " + organization.getGstin())
+                + ", state " + organization.getStateCode() + ")";
     }
 }

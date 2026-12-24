@@ -20,6 +20,9 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 
+import com.finbooks.audit.AuditAction;
+import com.finbooks.audit.AuditEntity;
+import com.finbooks.audit.AuditLog;
 import com.finbooks.common.exception.BadRequestException;
 import com.finbooks.common.exception.ConflictException;
 import com.finbooks.common.exception.ResourceNotFoundException;
@@ -56,6 +59,7 @@ public class InvoiceService {
     private final CurrentOrganizationProvider currentOrganizationProvider;
     private final InvoicePdfRenderer pdfRenderer;
     private final LedgerService ledgerService;
+    private final AuditLog auditLog;
 
     public InvoiceService(
             InvoiceRepository invoiceRepository,
@@ -65,7 +69,8 @@ public class InvoiceService {
             OrganizationService organizationService,
             CurrentOrganizationProvider currentOrganizationProvider,
             InvoicePdfRenderer pdfRenderer,
-            LedgerService ledgerService) {
+            LedgerService ledgerService,
+            AuditLog auditLog) {
         this.invoiceRepository = invoiceRepository;
         this.numberGenerator = numberGenerator;
         this.customerService = customerService;
@@ -74,6 +79,7 @@ public class InvoiceService {
         this.currentOrganizationProvider = currentOrganizationProvider;
         this.pdfRenderer = pdfRenderer;
         this.ledgerService = ledgerService;
+        this.auditLog = auditLog;
     }
 
     @Transactional(readOnly = true)
@@ -154,6 +160,8 @@ public class InvoiceService {
     public void deleteInvoice(Long id) {
         Invoice invoice = findInvoiceForUpdate(id);
         requireDraft(invoice);
+        auditLog.record(AuditAction.INVOICE_DELETED, AuditEntity.INVOICE, invoice.getId(),
+                "Deleted a draft invoice to " + invoice.getCustomerName() + " for " + AuditLog.money(invoice.getTotal()));
         invoiceRepository.delete(invoice);
     }
 
@@ -194,6 +202,8 @@ public class InvoiceService {
                         Posting.credit(SystemAccount.OUTPUT_CGST, invoice.getCgstAmount()),
                         Posting.credit(SystemAccount.OUTPUT_SGST, invoice.getSgstAmount()),
                         Posting.credit(SystemAccount.OUTPUT_IGST, invoice.getIgstAmount())));
+        auditLog.record(AuditAction.INVOICE_ISSUED, AuditEntity.INVOICE, invoice.getId(), "Issued "
+                + invoice.getInvoiceNumber() + " to " + invoice.getCustomerName() + " for " + AuditLog.money(invoice.getTotal()));
         return InvoiceResponse.from(invoice);
     }
 
@@ -213,6 +223,8 @@ public class InvoiceService {
         invoiceRepository.flush();
         ledgerService.reverse(EntryKind.INVOICE_ISSUED, invoice.getId(), EntryKind.INVOICE_VOIDED,
                 "Invoice " + invoice.getInvoiceNumber() + " voided");
+        auditLog.record(AuditAction.INVOICE_VOIDED, AuditEntity.INVOICE, invoice.getId(), "Voided "
+                + invoice.getInvoiceNumber() + " to " + invoice.getCustomerName() + " (" + AuditLog.money(invoice.getTotal()) + ")");
         return InvoiceResponse.from(invoice);
     }
 

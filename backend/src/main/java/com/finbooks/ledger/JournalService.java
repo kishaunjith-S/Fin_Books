@@ -16,6 +16,9 @@ import org.springframework.data.domain.Sort;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import com.finbooks.audit.AuditAction;
+import com.finbooks.audit.AuditEntity;
+import com.finbooks.audit.AuditLog;
 import com.finbooks.common.exception.BadRequestException;
 import com.finbooks.common.exception.ConflictException;
 import com.finbooks.common.exception.ResourceNotFoundException;
@@ -42,17 +45,19 @@ public class JournalService {
     private final JournalEntryRepository entryRepository;
     private final AccountRepository accountRepository;
     private final LedgerService ledgerService;
+    private final AuditLog auditLog;
     private final OrganizationService organizationService;
     private final CurrentOrganizationProvider currentOrganizationProvider;
 
     public JournalService(JournalEntryRepository entryRepository, AccountRepository accountRepository,
             LedgerService ledgerService, OrganizationService organizationService,
-            CurrentOrganizationProvider currentOrganizationProvider) {
+            CurrentOrganizationProvider currentOrganizationProvider, AuditLog auditLog) {
         this.entryRepository = entryRepository;
         this.accountRepository = accountRepository;
         this.ledgerService = ledgerService;
         this.organizationService = organizationService;
         this.currentOrganizationProvider = currentOrganizationProvider;
+        this.auditLog = auditLog;
     }
 
     @Transactional
@@ -90,7 +95,10 @@ public class JournalService {
             throw new BadRequestException("Debits (" + debits.setScale(2) + ") and credits (" + credits.setScale(2)
                     + ") must be equal");
         }
-        return response(entryRepository.save(entry), null);
+        JournalEntry saved = entryRepository.save(entry);
+        auditLog.record(AuditAction.JOURNAL_POSTED, AuditEntity.JOURNAL, saved.getId(), "Posted manual journal \""
+                + saved.getDescription() + "\" dated " + saved.getEntryDate() + " for " + AuditLog.money(debits));
+        return response(saved, null);
     }
 
     /** Posts the reversal of a manual journal, on the same date: together they cancel out. */
@@ -107,6 +115,8 @@ public class JournalService {
         }
         JournalEntry reversal = ledgerService.saveReversal(entry, EntryKind.MANUAL_REVERSED,
                 "Reversed: " + entry.getDescription());
+        auditLog.record(AuditAction.JOURNAL_REVERSED, AuditEntity.JOURNAL, entry.getId(),
+                "Reversed manual journal \"" + entry.getDescription() + "\" dated " + entry.getEntryDate());
         return response(reversal, null);
     }
 

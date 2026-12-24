@@ -9,7 +9,7 @@ Last updated: 2026-12-24 (Phase 9b)
 | Server | PostgreSQL 18, local Windows service, port 5432 |
 | Database | `fin_books` (UTF8), owned by `finbooks_app` |
 | App login | `finbooks_app` (not a superuser) |
-| Tables | `organizations`, `customers`, `vendors`, `items`, `invoices`, `invoice_items`, `invoice_number_sequences`, `payments`, `payment_allocations`, `expense_categories`, `expenses`, `users`, `organization_members`, `refresh_tokens`, `organization_invitations`, `accounts`, `journal_entries`, `journal_lines`, plus `flyway_schema_history` (Flyway's own) |
+| Tables | `organizations`, `customers`, `vendors`, `items`, `invoices`, `invoice_items`, `invoice_number_sequences`, `payments`, `payment_allocations`, `expense_categories`, `expenses`, `users`, `organization_members`, `refresh_tokens`, `organization_invitations`, `accounts`, `journal_entries`, `journal_lines`, `audit_events`, plus `flyway_schema_history` (Flyway's own) |
 | Migrations | V1 to V15 in `backend/src/main/resources/db/migration/` (latest: `V15__manual_journals.sql`) |
 
 Setup script: [setup/create-database.sql](setup/create-database.sql).
@@ -290,7 +290,7 @@ Left out: vendor bills, receipt uploads, expenses billed on to customers, recurr
 
 `organization_members`: (organization_id, user_id) unique, `role` in ADMIN / ACCOUNTANT / VIEWER. Organization FK RESTRICT (an organization with members is not deleted by accident), user FK CASCADE. Index on `user_id` for login.
 
-`refresh_tokens`: `user_id` (CASCADE), `organization_id` (CASCADE), `token_hash` CHAR(64) unique (SHA-256 hex, checked by `ck_refresh_tokens_token_hash_format`), `created_at`, `expires_at` (after `created_at`), `revoked_at`. Indexes on `user_id` (revoke all of a user's sessions) and `organization_id`. Old rows are not cleaned up yet.
+`refresh_tokens`: `user_id` (CASCADE), `organization_id` (CASCADE), `token_hash` CHAR(64) unique (SHA-256 hex, checked by `ck_refresh_tokens_token_hash_format`), `created_at`, `expires_at` (after `created_at`), `revoked_at`. Indexes on `user_id` (revoke all of a user's sessions) and `organization_id`. `NightlyCleanup` deletes rows 30 days after they expired (Phase 10b).
 
 ### organization_invitations (V13)
 
@@ -368,6 +368,23 @@ V14 also created every existing organization's accounts and posted its issued (a
 - `ck_journal_entries_reversal_kinds`: `MANUAL_REVERSED` is a reversal kind, so it must point at the entry it reverses.
 - `ck_accounts_app_accounts_active`: system accounts and expense-category accounts are always active, since the app posts to them by itself. Accounts people add (no `system_key`, no `expense_category_id`) can be deactivated.
 - `ix_journal_entries_manual`: partial index on `(organization_id, entry_date DESC, id DESC)` for manual journals, for the newest-first list.
+
+### audit_events (V16)
+
+One row per change that matters (ADR 014), written by the app in the same transaction as the change.
+
+| Column | Type | Notes |
+|---|---|---|
+| organization_id | BIGINT | CASCADE: the log goes with its organization |
+| user_id | BIGINT, null | who; SET NULL if that user is ever deleted |
+| action | VARCHAR(40) | `AuditAction` name, e.g. `INVOICE_ISSUED` (`ck_audit_events_action`: capitals and underscores) |
+| entity_type, entity_id | VARCHAR(20), BIGINT null | the record it happened to (`AuditEntity`); the id stays after a deletion |
+| summary | VARCHAR(300) | the sentence a person reads, written at the time; not blank |
+| created_at | TIMESTAMPTZ | |
+
+Trigger `trg_audit_events_append_only` refuses every `UPDATE`. Index `ix_audit_events_organization_created` on (organization_id, created_at DESC, id DESC) for the activity page.
+
+Invitations are deleted by `NightlyCleanup` 30 days after they expired.
 
 ## 5. Planned tables by phase
 

@@ -58,6 +58,9 @@ class RoleRulesTest {
         if (path.startsWith("/api/team/invitations")) {
             return role.equals("ADMIN");                   // lists emails, makes links
         }
+        if (path.startsWith("/api/audit-events")) {
+            return role.equals("ADMIN");                   // who did what
+        }
         if (method == RequestMethod.GET) {
             return true;                                   // anyone may read
         }

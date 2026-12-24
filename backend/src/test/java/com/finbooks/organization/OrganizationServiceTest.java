@@ -16,6 +16,7 @@ import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 
+import com.finbooks.audit.AuditLog;
 import com.finbooks.common.exception.ConflictException;
 import com.finbooks.common.exception.ResourceNotFoundException;
 
@@ -29,6 +30,9 @@ class OrganizationServiceTest {
     private static final Long ORG_ID = 1L;
 
     @Mock
+    private AuditLog auditLog;
+
+    @Mock
     private OrganizationRepository organizationRepository;
 
     private OrganizationService organizationService;
@@ -38,7 +42,7 @@ class OrganizationServiceTest {
     void setUp() {
         // Plain constructor calls: constructor injection makes the service easy to build in tests.
         CurrentOrganizationProvider currentOrganization = () -> ORG_ID;
-        organizationService = new OrganizationService(organizationRepository, currentOrganization);
+        organizationService = new OrganizationService(organizationRepository, currentOrganization, auditLog);
         organization = new Organization("Demo Company", null, "29", "INR");
     }
 

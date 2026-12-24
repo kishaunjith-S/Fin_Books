@@ -1,4 +1,5 @@
 import { NavLink } from 'react-router'
+import { usePermissions } from '../../auth/authContext'
 
 // Sidebar entries.
 const NAV_ITEMS = [
@@ -13,6 +14,8 @@ const NAV_ITEMS = [
   { to: '/journals', label: 'Manual journals' },
   { to: '/reports', label: 'Reports' },
   { to: '/team', label: 'Team' },
+  // Only admins may read the audit log, so only they see the entry.
+  { to: '/activity', label: 'Activity', adminOnly: true },
 ]
 
 // NavLink is a <Link> that knows whether its URL is the current one,
@@ -25,12 +28,14 @@ function navClass({ isActive }) {
 }
 
 export default function Sidebar() {
+  const { isAdmin } = usePermissions()
+  const items = NAV_ITEMS.filter((item) => isAdmin || !item.adminOnly)
   return (
     <aside className="w-56 shrink-0 bg-slate-900 px-3 py-4">
       <div className="mb-6 px-3 text-lg font-semibold text-white">Fin_Books</div>
 
       <nav className="space-y-1">
-        {NAV_ITEMS.map((item) => (
+        {items.map((item) => (
           // "end" on "/" stops Dashboard from being highlighted on every page.
           <NavLink key={item.to} to={item.to} end={item.to === '/'} className={navClass}>
             {item.label}

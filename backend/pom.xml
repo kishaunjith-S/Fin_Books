@@ -137,6 +137,8 @@
 				<configuration>
 					<systemPropertyVariables>
 						<finbooks.jwt.secret>dGVzdC1vbmx5LWp3dC1zZWNyZXQtbm90LWZvci1yZWFsLXVzZS0wMTIzNDU2Nzg5</finbooks.jwt.secret>
+						<!-- Many tests log in from 127.0.0.1 within a minute; RateLimitFilterTest turns it back on. -->
+						<finbooks.rate-limit.enabled>false</finbooks.rate-limit.enabled>
 					</systemPropertyVariables>
 				</configuration>
 			</plugin>

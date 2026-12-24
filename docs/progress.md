@@ -21,8 +21,8 @@ Last updated: 2026-12-23
 | Phase 9 | **Double-entry ledger, done** |
 | Done in Phase 9 | 9a: chart of accounts and journal entries (V14) with database guards, automatic posting from invoices, payments and expenses, reversals, existing records posted by the migration, chart of accounts and account ledger screens, trial balance. 9b: manual journals and their reversal, accounts people add (edit, deactivate), profit and loss and balance sheet from the ledger |
 | Phase 10 | **Production readiness, in progress** |
-| Done in Phase 10 | 10a: one Docker image (React app + API), `prod` profile, Actuator health checks, JSON logs with request ids, docker compose, tests on Testcontainers, CI builds the image |
-| Exact next step | Phase 10b: login rate limiting, security headers, audit log, clean-up job. Before 10c: install WSL so Docker Desktop runs locally |
+| Done in Phase 10 | 10a: one Docker image (React app + API), `prod` profile, Actuator health checks, JSON logs with request ids, docker compose, tests on Testcontainers, CI builds the image. 10b: per-address rate limits on login, sign-up, refresh and invitations (429), CSP/HSTS/referrer/permissions headers, an append-only audit log with an admin Activity page, nightly clean-up of expired tokens and invitations |
+| Exact next step | Phase 10c: deploy a public demo (container host + managed PostgreSQL); you create the accounts and enter the secrets |
 
 ## Roadmap
 
@@ -37,7 +37,7 @@ Last updated: 2026-12-23
 | 7 | Authentication and security (JWT, roles, organization isolation) | ✅ Complete |
 | 8 | Dashboard and reports | ✅ Complete |
 | 9 | Advanced accounting (double entry, ledger, trial balance) | ✅ Done |
-| 10 | Production readiness (Docker, deployment, performance) | 🔄 10a done; 10b next, then 10c (public demo: container host + managed PostgreSQL) and 10d |
+| 10 | Production readiness (Docker, deployment, performance) | 🔄 10a and 10b done; next 10c (public demo: container host + managed PostgreSQL) and 10d |
 
 ## Phase 1: completed tasks
 
@@ -119,7 +119,8 @@ Last updated: 2026-12-23
 
 | Task | Verified by | Commit |
 |---|---|---|
-| 10a ([ADR 013](decisions/013-one-image-production-profile.md)): root `Dockerfile` (Node build → Maven jar with the React files in `static/` → Java 21 runtime, non-root), `.dockerignore`, `docker-compose.yml` (app + PostgreSQL, secrets from `backend/.env`); `FrontendConfig` (page fallback to `index.html`, year-long cache for hashed assets, `no-cache` for `index.html`); security rules for health and the app's files; `application-prod.properties` (forwarded headers, graceful shutdown, small pool, ECS JSON logs); `PORT`, `DB_URL`, gzip and Actuator liveness/readiness in `application.properties`; `RequestIdFilter`; tests on Testcontainers by default (`-P dev-db` without Docker); CI drops its database service and builds the image | Backend 295/295 on the development database (`-P dev-db`), including `RequestIdFilterTest` 2 (id in logs and header, cleared after, a proxy's safe id kept, a log-injection header replaced); the production jar with the React build inside, run with `prod`: `/`, `/invoices/12` and `/journals/new` serve the app, a missing asset and unknown `/api` paths are not the app, assets cached a year and `index.html` `no-cache`, `/actuator/health` and readiness UP, `/actuator/env` refused, `X-Request-Id` returned and a proxy's kept, JSON log lines; browser: sign-up on the same origin, then a full page reload stays logged in through the refresh cookie (throwaway account, deleted after). The image build and Testcontainers run in CI (Docker does not start on this PC yet) | (this commit) |
+| 10a ([ADR 013](decisions/013-one-image-production-profile.md)): root `Dockerfile` (Node build → Maven jar with the React files in `static/` → Java 21 runtime, non-root), `.dockerignore`, `docker-compose.yml` (app + PostgreSQL, secrets from `backend/.env`); `FrontendConfig` (page fallback to `index.html`, year-long cache for hashed assets, `no-cache` for `index.html`); security rules for health and the app's files; `application-prod.properties` (forwarded headers, graceful shutdown, small pool, ECS JSON logs); `PORT`, `DB_URL`, gzip and Actuator liveness/readiness in `application.properties`; `RequestIdFilter`; tests on Testcontainers by default (`-P dev-db` without Docker); CI drops its database service and builds the image | Backend 295/295 on the development database (`-P dev-db`), including `RequestIdFilterTest` 2 (id in logs and header, cleared after, a proxy's safe id kept, a log-injection header replaced); the production jar with the React build inside, run with `prod`: `/`, `/invoices/12` and `/journals/new` serve the app, a missing asset and unknown `/api` paths are not the app, assets cached a year and `index.html` `no-cache`, `/actuator/health` and readiness UP, `/actuator/env` refused, `X-Request-Id` returned and a proxy's kept, JSON log lines; browser: sign-up on the same origin, then a full page reload stays logged in through the refresh cookie (throwaway account, deleted after). CI run 51508266727 green in all four jobs (Testcontainers tests, image build); on the development PC after WSL: 295/295 on Testcontainers in 91 s, `docker compose up` gave a ready app in about 12 s (15 migrations on a fresh database, running as uid 10001, JSON logs, database not published on the host), pages and deep links served, `/actuator/env` refused; stack and its volume removed after | `f6bf538` |
+| 10b ([ADR 014](decisions/014-rate-limits-headers-audit-log.md)): `RateLimitFilter` + `TokenBucket` (per address: login 10/min, sign-up 5/h, refresh 30/min, invitations 30 and 10/min; 429 with `Retry-After`); prod reads the client address with Tomcat's RemoteIpValve (`forward-headers-strategy=native`); CSP, HSTS, `Referrer-Policy: no-referrer`, Permissions-Policy; V16 `audit_events` (append-only trigger) and `com.finbooks.audit` (`AuditLog.record` in the caller's transaction, `GET /api/audit-events` for admins) called by invoices, payments, expenses, journals, accounts, team, organization and sign-up; Activity page (admins only in the sidebar); `NightlyCleanup` at 03:30 IST; `SchedulingConfig` | Backend 310/310 on Testcontainers: `RateLimitFilterTest` 4 (burst then one every 6 s, per address and endpoint, idle addresses forgotten, off switch), `ProxyAndHeadersTest` 3 on a real Tomcat (headers, HSTS only behind HTTPS, a made-up `X-Forwarded-For` does not get around the limit), `AuditFlowTest` 4 (who and what newest first, refused or no-op changes leave no row, admins only and own organization, UPDATE refused, no row outside a transaction), `AuditLogTest` 3 (Indian grouping), `NightlyCleanupTest` 1, audit calls checked in the invoice, payment and expense unit tests; mutation checks 12/12 caught (login allowance 11, a bucket that never refills, `framework` proxy strategy, CSP replaced, audit open to every member, audit in its own transaction, audit list across organizations, unchanged settings logged, journal not logged, money grouped in threes, no retention, invitations not cleaned); frontend 133/133 (Activity page 3, Sidebar 3), lint clean, build OK; the production image with `docker compose`: CSP, referrer, permissions and frame headers on every page, HSTS only with `X-Forwarded-Proto: https`, 11th wrong login from one visitor 429 with `Retry-After` while fake addresses in front were ignored and another visitor got 401; browser on the image: sign-up and an added account show on the Activity page (feed layout, readable in a narrow pane), dashboard chart, reports and accounts with no CSP errors in the console, still logged in after the container restarted with a new JWT key (refresh cookie); stack and its volume removed after | (this commit) |
 
 ## Dependencies introduced
 
@@ -167,18 +168,18 @@ Last updated: 2026-12-23
 | Invitation links are not emailed: the admin copies and sends them | Email sending (Phase 10) |
 | A non-admin cannot leave an organization themselves (an admin removes them) | Add "Leave" for every role if needed |
 | Aging is as of today only; no cash-basis view, comparison with the previous period or report PDFs | When needed |
-| No record of who posted a manual journal | Audit log in Phase 10 |
 | A financial year is never closed: the balance sheet shows all profit to date in equity | Year-end closing after Phase 10 |
 | The report tables have no paging; a business with thousands of customers gets one long table | Paging or top-N with "others" when needed |
 | No period closing: a reversal can still change a month already reported | Lock periods after Phase 9 |
 | Two expense categories created at the very same moment can try the same account code (one gets a 409) | Accepted as rare |
-| Old refresh tokens and invitations are never deleted | Clean-up job (Phase 10) |
 | No password reset, email verification or change-password screen | Needs email sending (Phase 10) |
-| No rate limit on login beyond the per-account lockout (one IP can try many emails) | Rate limiting in Phase 10 |
+| Rate-limit counts are kept in memory: a restart forgets them, and several server instances would each count separately | A shared store (Redis, Bucket4j) if the app ever runs on more than one instance |
+| If the host's proxy reaches the app from a public address, Tomcat does not trust its `X-Forwarded-For` and every visitor shares one rate limit | Set `server.tomcat.remoteip.internal-proxies` for that host (check in 10c) |
+| Not every change is in the audit log: customers, vendors, items, invoice drafts and categories are not logged | Add `auditLog.record` calls if they are needed |
 | Mockito "self-attaching" warning when running tests | Configure Mockito as a Java agent when Mockito tests are added |
 | Customer pages have no tests of their own | They use the same hooks and components as the vendor pages, which are tested; add customer-specific tests if their behaviour diverges |
 | No CORS configuration | Not needed: the image serves pages and API from one address ([ADR 013](decisions/013-one-image-production-profile.md)) |
-| Docker Desktop does not start on the development PC (WSL is not installed), so the image and Testcontainers were checked only in CI | Install WSL (`wsl --install`, admin, restart) |
+| The image is 581 MB (most of it the Java runtime base image) | Try a smaller base or a trimmed runtime (jlink) in Phase 10d |
 | `.env` is found relative to the start folder, so the backend must start from `backend/` | Accepted; documented in the README |
 
 ## Testing status
@@ -209,5 +210,6 @@ GitHub Actions ([.github/workflows/ci.yml](../.github/workflows/ci.yml)) runs th
 | Backend | `JournalFlowTest` (manual journals, added accounts, profit and loss, balance sheet; real commits, purged after) | ✅ 7/7 passing |
 | Backend | `LedgerControllerTest` (request validation) | ✅ 3/3 passing |
 | Backend | `RequestIdFilterTest` | ✅ 2/2 passing |
-| **Backend total** | | **✅ 295/295** |
+| Backend | `RateLimitFilterTest`, `ProxyAndHeadersTest`, `AuditFlowTest`, `AuditLogTest`, `NightlyCleanupTest` | ✅ 15/15 passing |
+| **Backend total** | | **✅ 310/310** |
 | Frontend | validation, Pagination, vendor list/form, item form logic, item list/form, invoice form logic, invoice list, invoice editor and view, PDF download, payment form logic, record payment, payment view, expense form logic, expense form, expense categories, API client token refresh, sign-up form logic, login and route guard, auth provider, team page, invite page, role visibility, organization switcher, report periods, CSV, dashboard, reports page, chart of accounts, account ledger, manual journals (`npm test`) | ✅ 127/127 passing |

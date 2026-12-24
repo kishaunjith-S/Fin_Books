@@ -83,6 +83,8 @@ class PaymentConcurrencyTest {
 
     @BeforeEach
     void setUp() {
+        // These tests call services directly with no logged-in user: audit rows get none.
+        when(currentUserProvider.getCurrentUserId()).thenReturn(null);
         // No GSTIN: no tax, so an invoice of 1000.00 totals exactly 1000.00.
         orgId = organizationRepository.save(new Organization("Payment Concurrency Org", null, "29", "INR")).getId();
         when(currentOrganizationProvider.getCurrentOrganizationId()).thenReturn(orgId);

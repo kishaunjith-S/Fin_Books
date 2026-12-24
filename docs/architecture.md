@@ -36,8 +36,10 @@ backend/src/main/java/com/finbooks/
 │   ├── response/              PageResponse (JSON shape of every paged list) ✅ built
 │   ├── crypto/                SecureTokens (random tokens and their hashes) ✅ built
 │   ├── time/                  IndianDates (today in India, financial year) ✅ built
+│   ├── maintenance/           NightlyCleanup (expired refresh tokens and invitations) ✅ built
 │   └── web/                   FrontendConfig (serves the React build, page fallback), RequestIdFilter ✅ built
-├── security/                  Spring Security config, JWT, /api/auth (sign-up, login, refresh, logout, me) ✅ built
+├── security/                  Spring Security config, JWT, /api/auth (sign-up, login, refresh, logout, me), ratelimit/ (per-address limits on /api/auth) ✅ built
+├── audit/                     audit log: AuditLog.record (in the caller's transaction), GET /api/audit-events (admins) ✅ built
 ├── organization/              tenants: GET/PUT /api/organization  ✅ built
 ├── user/                      users, organization memberships, roles ✅ built
 ├── team/                      /api/team: members, roles, invitation links ✅ API + screens
@@ -128,6 +130,7 @@ frontend/src/
 │   ├── client.js             shared Axios instance (baseURL /api); access token in memory, Bearer header, on 401 one shared refresh then retry
 │   ├── auth.js               signup, login, refresh, logout, invitations, my organizations, switch
 │   ├── team.js               members, roles, invitations
+│   ├── audit.js              the activity list (admins)
 │   ├── reports.js            dashboard and the reports
 │   ├── ledger.js             chart of accounts, account ledger, manual journals
 │   ├── errors.js             Problem Details → message for the user
@@ -148,7 +151,7 @@ frontend/src/
 ├── constants/                fixed reference data (GST state codes, offered GST rates, payment modes)
 ├── hooks/                    usePagedList (URL filters + fetch + paging), useRecordForm (load/validate/save/delete), useInvoiceForm (lines, live preview, save/issue/delete), useDebouncedValue
 ├── utils/                    validation.js (shared contact checks, API → form values), money.js (₹ formatting), dates.js (ISO dates, never shifted by time zone), saveFile.js (Blob → downloaded file), periods.js (financial year, period picker choices), csv.js (CSV text, formula-safe)
-└── pages/                    one component per screen; folders per module (customers/, ...)
+└── pages/                    one component per screen; folders per module (customers/, ..., activity/: the audit log, admins only)
 ```
 
 Conventions:
@@ -182,3 +185,5 @@ PostgreSQL runs as a Windows service ([ADR 004](decisions/004-postgres-native-in
 ## Production (Phase 10)
 
 One Docker image ([Dockerfile](../Dockerfile), [ADR 013](decisions/013-one-image-production-profile.md)) runs the jar with the React build inside `static/`; Spring Boot serves both the pages and `/api` on one port, so the browser talks to one address, as it does through Vite's proxy in development. The `prod` profile adds forwarded-header support, graceful shutdown, a small connection pool and JSON logs; the host checks `/actuator/health/liveness` and `/readiness`. Secrets come only from the host's environment variables.
+
+Requests pass through RequestIdFilter, then RateLimitFilter (only `/api/auth/*`, per client address), then Spring Security, which adds the browser security headers (CSP, HSTS behind HTTPS, referrer and permissions policies) to every response ([ADR 014](decisions/014-rate-limits-headers-audit-log.md)).

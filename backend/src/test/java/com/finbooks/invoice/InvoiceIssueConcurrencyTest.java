@@ -79,6 +79,8 @@ class InvoiceIssueConcurrencyTest {
 
     @BeforeEach
     void setUp() {
+        // These tests call services directly with no logged-in user: audit rows get none.
+        when(currentUserProvider.getCurrentUserId()).thenReturn(null);
         orgId = organizationRepository.save(new Organization("Concurrency Test Org", null, "29", "INR")).getId();
         when(currentOrganizationProvider.getCurrentOrganizationId()).thenReturn(orgId);
         // The accounts sign-up would have given it, so issuing can post to the ledger.

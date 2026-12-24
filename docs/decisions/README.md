@@ -17,3 +17,4 @@ One short file per significant decision: the context, what we chose, and what it
 | [011](011-double-entry-ledger.md) | Double-entry ledger posted by the services; corrections only by reversing entries | Accepted |
 | [012](012-manual-journals-and-ledger-reports.md) | Manual journals, accounts people add, and profit and loss and balance sheet from the ledger | Accepted |
 | [013](013-one-image-production-profile.md) | One Docker image serving pages and API, a production profile, tests on Testcontainers | Accepted |
+| [014](014-rate-limits-headers-audit-log.md) | Per-address rate limits, CSP and HSTS, an append-only audit log, nightly clean-up | Accepted |

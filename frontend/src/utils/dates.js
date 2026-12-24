@@ -31,3 +31,13 @@ export function formatMonth(isoDate) {
   const [year, month] = isoDate.split('-').map(Number)
   return monthDisplay.format(new Date(year, month - 1, 1))
 }
+
+const dateTimeDisplay = new Intl.DateTimeFormat('en-IN', {
+  day: '2-digit', month: 'short', year: 'numeric', hour: 'numeric', minute: '2-digit',
+})
+
+/** "2026-12-24T05:11:00Z" -> "24 Dec 2026, 10:41 am" in the user's own time zone. */
+export function formatDateTime(isoInstant) {
+  if (!isoInstant) return '—'
+  return dateTimeDisplay.format(new Date(isoInstant))
+}

@@ -81,6 +81,8 @@ class JournalFlowTest {
 
     @BeforeEach
     void setUp() {
+        // These tests call services directly with no logged-in user: audit rows get none.
+        when(currentUserProvider.getCurrentUserId()).thenReturn(null);
         today = IndianDates.today(clock);
         otherOrgId = newOrganization("Journal Other Org", null);
         orgId = newOrganization("Journal Test Org", "29AAACB1234M1Z2");

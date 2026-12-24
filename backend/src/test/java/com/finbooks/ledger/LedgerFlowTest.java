@@ -71,6 +71,8 @@ class LedgerFlowTest {
 
     @BeforeEach
     void setUp() {
+        // These tests call services directly with no logged-in user: audit rows get none.
+        when(currentUserProvider.getCurrentUserId()).thenReturn(null);
         // With a GSTIN in Karnataka (29), a customer in Karnataka pays CGST + SGST.
         Organization organization = organizationRepository.save(
                 new Organization("Ledger Test Org", "29AAACB1234M1Z2", "29", "INR"));

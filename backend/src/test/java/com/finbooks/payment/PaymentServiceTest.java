@@ -6,6 +6,9 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.ArgumentMatchers.anyMap;
 import static org.mockito.Mockito.never;
+import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.ArgumentMatchers.isNull;
+import static org.mockito.ArgumentMatchers.startsWith;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
@@ -23,6 +26,9 @@ import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.test.util.ReflectionTestUtils;
 
+import com.finbooks.audit.AuditAction;
+import com.finbooks.audit.AuditEntity;
+import com.finbooks.audit.AuditLog;
 import com.finbooks.ledger.LedgerService;
 import com.finbooks.common.exception.BadRequestException;
 import com.finbooks.common.exception.ResourceNotFoundException;
@@ -50,6 +56,9 @@ class PaymentServiceTest {
     private LedgerService ledgerService;
 
     @Mock
+    private AuditLog auditLog;
+
+    @Mock
     private PaymentRepository paymentRepository;
 
     @Mock
@@ -68,7 +77,7 @@ class PaymentServiceTest {
     @BeforeEach
     void setUp() {
         paymentService = new PaymentService(paymentRepository, invoiceService, customerService,
-                organizationService, () -> ORG_ID, ledgerService);
+                organizationService, () -> ORG_ID, ledgerService, auditLog);
         organization = new Organization("Demo Company", null, "29", "INR");
         acme = new Customer(organization);
         acme.setDisplayName("Acme Private Limited");
@@ -108,6 +117,8 @@ class PaymentServiceTest {
         assertThat(saved.reference()).isEqualTo("UTR123");
         assertThat(saved.notes()).isNull();
         assertThat(saved.allocations()).extracting(PaymentResponse.Allocation::invoiceId).containsExactly(9L, 10L);
+        verify(auditLog).record(eq(AuditAction.PAYMENT_RECORDED), eq(AuditEntity.PAYMENT), isNull(),
+                startsWith("Recorded ₹50,000.00 received from "));
     }
 
     @Test

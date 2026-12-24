@@ -5,6 +5,9 @@ import java.math.BigDecimal;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import com.finbooks.audit.AuditAction;
+import com.finbooks.audit.AuditEntity;
+import com.finbooks.audit.AuditLog;
 import com.finbooks.common.exception.BadRequestException;
 import com.finbooks.common.exception.ConflictException;
 import com.finbooks.common.exception.ResourceNotFoundException;
@@ -27,12 +30,14 @@ public class AccountService {
     private final AccountRepository accountRepository;
     private final OrganizationService organizationService;
     private final CurrentOrganizationProvider currentOrganizationProvider;
+    private final AuditLog auditLog;
 
     public AccountService(AccountRepository accountRepository, OrganizationService organizationService,
-            CurrentOrganizationProvider currentOrganizationProvider) {
+            CurrentOrganizationProvider currentOrganizationProvider, AuditLog auditLog) {
         this.accountRepository = accountRepository;
         this.organizationService = organizationService;
         this.currentOrganizationProvider = currentOrganizationProvider;
+        this.auditLog = auditLog;
     }
 
     @Transactional
@@ -41,6 +46,8 @@ public class AccountService {
         checkCodeFree(code, null);
         Account account = accountRepository.saveAndFlush(Account.custom(
                 organizationService.getCurrentOrganizationReference(), code, request.name().trim(), request.type()));
+        auditLog.record(AuditAction.ACCOUNT_ADDED, AuditEntity.ACCOUNT, account.getId(),
+                "Added account " + account.getCode() + " " + account.getName() + " (" + account.getType() + ")");
         return summary(account);
     }
 
@@ -49,9 +56,12 @@ public class AccountService {
         Account account = editableAccount(id);
         String code = request.code().trim();
         checkCodeFree(code, account.getId());
+        String before = account.getCode() + " " + account.getName();
         account.changeCode(code);
         account.rename(request.name().trim());
         accountRepository.flush();
+        auditLog.record(AuditAction.ACCOUNT_UPDATED, AuditEntity.ACCOUNT, account.getId(),
+                "Changed account " + before + " to " + account.getCode() + " " + account.getName());
         return summary(account);
     }
 
@@ -61,7 +71,14 @@ public class AccountService {
      */
     @Transactional
     public void setActive(Long id, boolean active) {
-        editableAccount(id).setActive(active);
+        Account account = editableAccount(id);
+        if (account.isActive() == active) {
+            return;   // nothing changes, so nothing to log
+        }
+        account.setActive(active);
+        auditLog.record(active ? AuditAction.ACCOUNT_REACTIVATED : AuditAction.ACCOUNT_DEACTIVATED, AuditEntity.ACCOUNT,
+                account.getId(), (active ? "Reactivated" : "Deactivated") + " account " + account.getCode() + " "
+                        + account.getName());
     }
 
     private Account editableAccount(Long id) {

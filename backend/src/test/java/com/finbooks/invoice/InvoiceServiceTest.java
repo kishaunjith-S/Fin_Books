@@ -5,6 +5,8 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.never;
+import static org.mockito.ArgumentMatchers.isNull;
+import static org.mockito.ArgumentMatchers.startsWith;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
@@ -25,6 +27,9 @@ import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Sort;
 import org.springframework.test.util.ReflectionTestUtils;
 
+import com.finbooks.audit.AuditAction;
+import com.finbooks.audit.AuditEntity;
+import com.finbooks.audit.AuditLog;
 import com.finbooks.ledger.LedgerService;
 import com.finbooks.common.exception.BadRequestException;
 import com.finbooks.common.exception.ConflictException;
@@ -58,6 +63,9 @@ class InvoiceServiceTest {
     private LedgerService ledgerService;
 
     @Mock
+    private AuditLog auditLog;
+
+    @Mock
     private InvoiceRepository invoiceRepository;
 
     @Mock
@@ -83,7 +91,7 @@ class InvoiceServiceTest {
     @BeforeEach
     void setUp() {
         invoiceService = new InvoiceService(invoiceRepository, numberGenerator, customerService, itemService,
-                organizationService, () -> ORG_ID, pdfRenderer, ledgerService);
+                organizationService, () -> ORG_ID, pdfRenderer, ledgerService, auditLog);
         organization = new Organization("Demo Company", null, "29", "INR");
 
         acme = new Customer(organization);
@@ -307,6 +315,8 @@ class InvoiceServiceTest {
         assertThat(invoice.invoiceNumber()).isEqualTo("INV-000007");
         assertThat(invoice.issuedAt()).isNotNull();
         verify(invoiceRepository).flush();
+        verify(auditLog).record(eq(AuditAction.INVOICE_ISSUED), eq(AuditEntity.INVOICE), isNull(),
+                startsWith("Issued INV-000007 to "));
     }
 
     @Test
