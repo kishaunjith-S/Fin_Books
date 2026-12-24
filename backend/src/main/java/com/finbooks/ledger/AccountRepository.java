@@ -1,5 +1,6 @@
 package com.finbooks.ledger;
 
+import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
 
@@ -12,7 +13,11 @@ public interface AccountRepository extends JpaRepository<Account, Long> {
 
     Optional<Account> findByOrganizationIdAndExpenseCategoryId(Long organizationId, Long expenseCategoryId);
 
+    Optional<Account> findByOrganizationIdAndCode(Long organizationId, String code);
+
     Optional<Account> findByIdAndOrganizationId(Long id, Long organizationId);
+
+    List<Account> findByOrganizationIdAndIdIn(Long organizationId, Collection<Long> ids);
 
     List<Account> findByOrganizationIdOrderByCodeAsc(Long organizationId);
 

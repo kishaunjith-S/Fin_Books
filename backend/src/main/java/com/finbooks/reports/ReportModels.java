@@ -40,13 +40,6 @@ public final class ReportModels {
             List<RecentPayment> recentPayments) {
     }
 
-    public record CategoryAmount(Long categoryId, String name, BigDecimal amount) {
-    }
-
-    public record ProfitAndLossResponse(LocalDate from, LocalDate to, BigDecimal sales, List<CategoryAmount> expenses,
-            BigDecimal totalExpenses, BigDecimal profit) {
-    }
-
     /** What one customer owes, split by how late it is. customerId and name are null on the totals row. */
     public record AgingRow(Long customerId, String customerName, BigDecimal notYetDue, BigDecimal days1To30,
             BigDecimal days31To60, BigDecimal days61To90, BigDecimal over90, BigDecimal total) {

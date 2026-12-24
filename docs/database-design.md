@@ -1,6 +1,6 @@
 # Fin_Books Database Design
 
-Last updated: 2026-12-23 (Phase 9a)
+Last updated: 2026-12-24 (Phase 9b)
 
 ## 1. Current state
 
@@ -10,7 +10,7 @@ Last updated: 2026-12-23 (Phase 9a)
 | Database | `fin_books` (UTF8), owned by `finbooks_app` |
 | App login | `finbooks_app` (not a superuser) |
 | Tables | `organizations`, `customers`, `vendors`, `items`, `invoices`, `invoice_items`, `invoice_number_sequences`, `payments`, `payment_allocations`, `expense_categories`, `expenses`, `users`, `organization_members`, `refresh_tokens`, `organization_invitations`, `accounts`, `journal_entries`, `journal_lines`, plus `flyway_schema_history` (Flyway's own) |
-| Migrations | V1 to V14 in `backend/src/main/resources/db/migration/` (latest: `V14__create_ledger.sql`) |
+| Migrations | V1 to V15 in `backend/src/main/resources/db/migration/` (latest: `V15__manual_journals.sql`) |
 
 Setup script: [setup/create-database.sql](setup/create-database.sql).
 
@@ -241,7 +241,7 @@ Index `ix_payments_organization_id_payment_date` (date descending, the list's or
 
 Rules kept by the service: the shares add up exactly to the payment; only the payment's customer's ISSUED or PARTIALLY_PAID invoices; invoices are locked (`SELECT … FOR UPDATE`, in id order so two payments never wait on each other) before their balance is read. Payments are not edited: deleting one takes every share back off its invoice.
 
-Left out: advance payments / customer credit, TDS, refunds, receipts as PDF, bank reconciliation, journal entries (Phase 9).
+Left out: advance payments / customer credit, TDS, refunds, receipts as PDF, bank reconciliation.
 
 ### expense_categories and expenses (V11)
 
@@ -358,6 +358,16 @@ Index: account_id (account ledgers and balances).
 - `purge_organization_ledger(org)`: the one way to delete a ledger (for removing a whole organization); it allows the deletes for the rest of its own transaction only.
 
 V14 also created every existing organization's accounts and posted its issued (and voided) invoices, payments and expenses with the same rules as the Java code.
+
+### Manual journals (V15)
+
+[ADR 012](decisions/012-manual-journals-and-ledger-reports.md). Constraint changes only; no journal row is touched.
+
+- `ck_journal_entries_kind`: adds `MANUAL_REVERSED`, the reversal of a manual journal.
+- `ck_journal_entries_source`: `MANUAL` and `MANUAL_REVERSED` entries, and only they, have no `source_id`.
+- `ck_journal_entries_reversal_kinds`: `MANUAL_REVERSED` is a reversal kind, so it must point at the entry it reverses.
+- `ck_accounts_app_accounts_active`: system accounts and expense-category accounts are always active, since the app posts to them by itself. Accounts people add (no `system_key`, no `expense_category_id`) can be deactivated.
+- `ix_journal_entries_manual`: partial index on `(organization_id, entry_date DESC, id DESC)` for manual journals, for the newest-first list.
 
 ## 5. Planned tables by phase
 

@@ -6,6 +6,7 @@ import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
 
+import org.hibernate.annotations.BatchSize;
 import org.hibernate.annotations.Immutable;
 
 import com.finbooks.organization.Organization;
@@ -65,6 +66,7 @@ public class JournalEntry {
 
     @OneToMany(mappedBy = "entry", cascade = CascadeType.PERSIST)
     @OrderBy("lineNumber")
+    @BatchSize(size = 50)
     private List<JournalLine> lines = new ArrayList<>();
 
     /** For Hibernate only. */
@@ -108,6 +110,10 @@ public class JournalEntry {
 
     public Long getReversesEntryId() {
         return reversesEntryId;
+    }
+
+    public Instant getCreatedAt() {
+        return createdAt;
     }
 
     public List<JournalLine> getLines() {

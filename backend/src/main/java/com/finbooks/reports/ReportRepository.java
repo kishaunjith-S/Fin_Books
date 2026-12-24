@@ -11,7 +11,6 @@ import org.springframework.jdbc.core.namedparam.NamedParameterJdbcTemplate;
 import org.springframework.stereotype.Repository;
 
 import com.finbooks.reports.ReportModels.AgingRow;
-import com.finbooks.reports.ReportModels.CategoryAmount;
 import com.finbooks.reports.ReportModels.CustomerSales;
 import com.finbooks.reports.ReportModels.ItemSales;
 import com.finbooks.reports.ReportModels.OverdueInvoice;
@@ -182,24 +181,6 @@ class ReportRepository {
     }
 
     // --- breakdowns for a period ---
-
-    BigDecimal salesTotal(Long organizationId, LocalDate from, LocalDate to) {
-        return jdbc.queryForObject("""
-                SELECT COALESCE(SUM(subtotal), 0) FROM invoices
-                WHERE organization_id = :org AND status IN %s
-                  AND invoice_date BETWEEN CAST(:from AS date) AND CAST(:to AS date)""".formatted(SALES_STATUSES),
-                params(organizationId, from, to), BigDecimal.class);
-    }
-
-    List<CategoryAmount> expensesByCategory(Long organizationId, LocalDate from, LocalDate to) {
-        return jdbc.query("""
-                SELECT ec.id, ec.name, SUM(e.amount) AS amount
-                FROM expenses e JOIN expense_categories ec ON ec.id = e.category_id
-                WHERE e.organization_id = :org AND e.expense_date BETWEEN CAST(:from AS date) AND CAST(:to AS date)
-                GROUP BY ec.id, ec.name
-                ORDER BY amount DESC, ec.name""", params(organizationId, from, to),
-                (row, n) -> new CategoryAmount(row.getLong("id"), row.getString("name"), row.getBigDecimal("amount")));
-    }
 
     List<CustomerSales> salesByCustomer(Long organizationId, LocalDate from, LocalDate to) {
         return jdbc.query("""

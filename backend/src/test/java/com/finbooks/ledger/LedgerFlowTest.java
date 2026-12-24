@@ -239,10 +239,12 @@ class LedgerFlowTest {
         assertThat(balance(SystemAccount.CASH)).isEqualByComparingTo("-1500.00");   // 500 in, 2000 out
         assertThat(balance(SystemAccount.OUTPUT_CGST)).isEqualByComparingTo("180.00");
 
-        // Phase 8's profit and loss (from invoices and expenses) and the ledger say the same.
-        var report = reportService.profitAndLoss(DEC_1, DEC_5);
-        BigDecimal ledgerProfit = balance(SystemAccount.SALES).subtract(new BigDecimal("2000.00"));
-        assertThat(report.profit()).isEqualByComparingTo(ledgerProfit).isEqualByComparingTo("0.00");
+        // The profit and loss (from the ledger) and Phase 8's sales report (from invoices) agree.
+        var report = ledgerReadService.profitAndLoss(DEC_1, DEC_5);
+        assertThat(report.totalIncome()).isEqualByComparingTo(reportService.salesByCustomer(DEC_1, DEC_5).totals().sales())
+                .isEqualByComparingTo("2000.00");
+        assertThat(report.totalExpenses()).isEqualByComparingTo("2000.00");
+        assertThat(report.profit()).isEqualByComparingTo("0.00");
     }
 
     @Test

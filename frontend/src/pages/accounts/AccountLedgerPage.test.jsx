@@ -1,11 +1,15 @@
 import { screen, within } from '@testing-library/react'
 import { describe, expect, it, vi } from 'vitest'
-import { getAccountLedger, listAccounts } from '../../api/ledger'
+import userEvent from '@testing-library/user-event'
+import { createAccount, getAccountLedger, listAccounts, setAccountActive } from '../../api/ledger'
 import { renderWithRouter } from '../../test/renderWithRouter'
 import AccountLedgerPage from './AccountLedgerPage'
 import AccountsPage from './AccountsPage'
 
-vi.mock('../../api/ledger', () => ({ listAccounts: vi.fn(), getAccountLedger: vi.fn() }))
+vi.mock('../../api/ledger', () => ({
+  listAccounts: vi.fn(), getAccountLedger: vi.fn(), createAccount: vi.fn(), updateAccount: vi.fn(),
+  setAccountActive: vi.fn(),
+}))
 
 const receivable = { id: 3, code: '1100', name: 'Accounts receivable', type: 'ASSET', systemKey: 'RECEIVABLE',
   active: true, debits: '1180.00', credits: '400.00', balance: '780.00' }
@@ -22,6 +26,30 @@ describe('AccountsPage', () => {
     expect(within(assets).getByText('₹780.00')).toBeInTheDocument()
     expect(screen.getByRole('heading', { name: 'Income' })).toBeInTheDocument()
     expect(screen.queryByRole('heading', { name: 'Liabilities' })).not.toBeInTheDocument()
+    // The app's own accounts cannot be edited by hand.
+    expect(screen.queryByRole('button', { name: 'Edit Accounts receivable' })).not.toBeInTheDocument()
+  })
+
+  it('adds an account, and edits or deactivates only the accounts people added', async () => {
+    const user = userEvent.setup()
+    const loan = { id: 21, code: '2500', name: 'Bank loan', type: 'LIABILITY', systemKey: null,
+      expenseCategoryId: null, active: true, debits: '0.00', credits: '0.00', balance: '0.00' }
+    listAccounts.mockResolvedValueOnce({ asOf: '2026-12-23', accounts: [receivable] })
+      .mockResolvedValue({ asOf: '2026-12-23', accounts: [receivable, loan] })
+    createAccount.mockResolvedValue(loan)
+    setAccountActive.mockResolvedValue()
+    renderWithRouter('/accounts', [{ path: '/accounts', element: <AccountsPage /> }])
+
+    await user.type(await screen.findByLabelText('Code'), '2500')
+    await user.type(screen.getByLabelText('Account name'), '  Bank loan ')
+    await user.selectOptions(screen.getByLabelText('Type'), 'LIABILITY')
+    await user.click(screen.getByRole('button', { name: 'Add account' }))
+
+    expect(createAccount).toHaveBeenCalledWith({ code: '2500', name: 'Bank loan', type: 'LIABILITY' })
+    expect(await screen.findByText('Added 2500 Bank loan.')).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'Deactivate' }))
+    expect(setAccountActive).toHaveBeenCalledWith(21, false)
+    expect(screen.getByRole('button', { name: 'Edit Bank loan' })).toBeInTheDocument()
   })
 })
 

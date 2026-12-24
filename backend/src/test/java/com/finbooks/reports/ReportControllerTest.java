@@ -17,7 +17,8 @@ import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.assertj.MockMvcTester;
 import org.springframework.test.web.servlet.assertj.MvcTestResult;
 
-import com.finbooks.reports.ReportModels.ProfitAndLossResponse;
+import com.finbooks.reports.ReportModels.CustomerSales;
+import com.finbooks.reports.ReportModels.SalesByCustomerResponse;
 
 /** Web-layer tests for the report endpoints: query parameters and the JSON shape. */
 @WebMvcTest(ReportController.class)
@@ -35,14 +36,15 @@ class ReportControllerTest {
     void datesAreReadFromTheQueryString() {
         LocalDate from = LocalDate.of(2026, 4, 1);
         LocalDate to = LocalDate.of(2027, 3, 31);
-        when(reportService.profitAndLoss(from, to)).thenReturn(new ProfitAndLossResponse(from, to,
-                new BigDecimal("100.00"), List.of(), new BigDecimal("0.00"), new BigDecimal("100.00")));
+        BigDecimal hundred = new BigDecimal("100.00");
+        when(reportService.salesByCustomer(from, to)).thenReturn(new SalesByCustomerResponse(from, to, List.of(),
+                new CustomerSales(null, null, 1, hundred, BigDecimal.ZERO, hundred)));
 
-        MvcTestResult result = mvc.get().uri("/api/reports/profit-and-loss?from=2026-04-01&to=2027-03-31").exchange();
+        MvcTestResult result = mvc.get().uri("/api/reports/sales-by-customer?from=2026-04-01&to=2027-03-31").exchange();
 
         assertThat(result).hasStatus(HttpStatus.OK);
         assertThat(result).bodyJson().extractingPath("$.from").isEqualTo("2026-04-01");
-        assertThat(result).bodyJson().extractingPath("$.profit").isEqualTo(100.00);
+        assertThat(result).bodyJson().extractingPath("$.totals.sales").isEqualTo(100.00);
     }
 
     @Test

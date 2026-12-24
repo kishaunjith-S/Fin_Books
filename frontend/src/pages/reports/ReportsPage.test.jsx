@@ -10,8 +10,9 @@ vi.mock('../../api/reports', () => ({ getReport: vi.fn() }))
 vi.mock('../../utils/saveFile', () => ({ saveFile: vi.fn() }))
 
 const profitAndLoss = {
-  from: '2026-04-01', to: '2027-03-31', sales: '3935.00',
-  expenses: [{ categoryId: 1, name: 'Travel', amount: '1000.00' }],
+  from: '2026-04-01', to: '2027-03-31',
+  income: [{ accountId: 9, code: '4000', name: 'Sales', amount: '3935.00' }], totalIncome: '3935.00',
+  expenses: [{ accountId: 12, code: '5000', name: 'Travel', amount: '1000.00' }],
   totalExpenses: '1000.00', profit: '2935.00',
 }
 
@@ -34,7 +35,8 @@ describe('ReportsPage', () => {
 
     const table = await screen.findByRole('table')
     expect(getReport).toHaveBeenCalledWith('profit-and-loss', { from: '2026-04-01', to: '2027-03-31' })
-    expect(within(table).getByText('Expense: Travel')).toBeInTheDocument()
+    expect(within(table).getByText('Travel')).toBeInTheDocument()
+    expect(within(table).getByText('Total income')).toBeInTheDocument()
     expect(within(table).getByText('₹2,935.00')).toBeInTheDocument()
   })
 
@@ -78,6 +80,21 @@ describe('ReportsPage', () => {
     expect(screen.getByLabelText('As of')).toHaveValue('2026-12-23')
     expect(screen.queryByLabelText('Period')).not.toBeInTheDocument()
     expect(within(table).getAllByText('₹1,180.00')).toHaveLength(4)
+  })
+
+  it('the balance sheet shows profit to date in equity and equal totals', async () => {
+    getReport.mockResolvedValue({ asOf: '2026-12-23',
+      assets: [{ accountId: 1, code: '1010', name: 'Bank', amount: '55500.00' }], totalAssets: '55500.00',
+      liabilities: [], totalLiabilities: '0.00',
+      equity: [{ accountId: 3, code: '3000', name: 'Owner’s capital', amount: '55000.00' }],
+      profitToDate: '500.00', totalEquity: '55500.00', totalLiabilitiesAndEquity: '55500.00' })
+    renderAt('/reports?report=balance-sheet&asOf=2026-12-23')
+
+    const table = await screen.findByRole('table')
+    expect(getReport).toHaveBeenCalledWith('balance-sheet', { asOf: '2026-12-23' })
+    expect(within(table).getByText('Profit to date')).toBeInTheDocument()
+    expect(within(table).getByText('Total liabilities and equity')).toBeInTheDocument()
+    expect(within(table).getAllByText('₹55,500.00')).toHaveLength(4)
   })
 
   it('shows the backend’s message for a bad period', async () => {

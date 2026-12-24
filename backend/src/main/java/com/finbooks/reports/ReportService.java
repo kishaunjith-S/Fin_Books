@@ -15,17 +15,16 @@ import org.springframework.transaction.annotation.Transactional;
 
 import com.finbooks.common.exception.BadRequestException;
 import com.finbooks.common.time.IndianDates;
+import com.finbooks.ledger.LedgerReadService;
 import com.finbooks.organization.CurrentOrganizationProvider;
 import com.finbooks.reports.ReportModels.AgingResponse;
 import com.finbooks.reports.ReportModels.AgingRow;
-import com.finbooks.reports.ReportModels.CategoryAmount;
 import com.finbooks.reports.ReportModels.CustomerSales;
 import com.finbooks.reports.ReportModels.DashboardResponse;
 import com.finbooks.reports.ReportModels.GstMonth;
 import com.finbooks.reports.ReportModels.GstSummaryResponse;
 import com.finbooks.reports.ReportModels.ItemSales;
 import com.finbooks.reports.ReportModels.MonthlyFigures;
-import com.finbooks.reports.ReportModels.ProfitAndLossResponse;
 import com.finbooks.reports.ReportModels.SalesByCustomerResponse;
 import com.finbooks.reports.ReportModels.SalesByItemResponse;
 
@@ -33,8 +32,8 @@ import com.finbooks.reports.ReportModels.SalesByItemResponse;
  * The dashboard and the reports, for the current organization. Read-only.
  *
  * Sales are counted when invoiced (accrual), before GST: GST is collected for the government,
- * not income. Cash received is shown separately, by payment date. Profit here is simply
- * sales minus expenses; the double-entry version comes with the ledger in Phase 9.
+ * not income. Cash received is shown separately, by payment date. The profit and loss and
+ * the dashboard's profit come from the ledger (LedgerReadService), so manual journals count too.
  */
 @Service
 public class ReportService {
@@ -43,12 +42,14 @@ public class ReportService {
     private static final int DASHBOARD_LIST_SIZE = 5;
 
     private final ReportRepository reportRepository;
+    private final LedgerReadService ledgerReadService;
     private final CurrentOrganizationProvider currentOrganizationProvider;
     private final Clock clock;
 
-    public ReportService(ReportRepository reportRepository, CurrentOrganizationProvider currentOrganizationProvider,
-            Clock clock) {
+    public ReportService(ReportRepository reportRepository, LedgerReadService ledgerReadService,
+            CurrentOrganizationProvider currentOrganizationProvider, Clock clock) {
         this.reportRepository = reportRepository;
+        this.ledgerReadService = ledgerReadService;
         this.currentOrganizationProvider = currentOrganizationProvider;
         this.clock = clock;
     }
@@ -71,27 +72,14 @@ public class ReportService {
                         amount(received, month)))
                 .toList();
 
-        // The financial year began at most 11 months ago (the last 1 April), so all its months
-        // are inside the chart's 12 and can be added up from the same numbers.
-        BigDecimal yearSales = sumFrom(sales, financialYearStart);
-        BigDecimal yearExpenses = sumFrom(expenses, financialYearStart);
+        BigDecimal yearProfit = ledgerReadService.profitAndLoss(financialYearStart, today).profit();
 
         BigDecimal[] owed = reportRepository.receivables(org, today);
         return new DashboardResponse(today, financialYearStart, money(owed[0]), money(owed[1]), owed[2].longValue(),
                 amount(sales, monthStart), amount(received, monthStart), amount(expenses, monthStart),
-                money(yearSales.subtract(yearExpenses)), months,
+                yearProfit, months,
                 reportRepository.overdueInvoices(org, today, DASHBOARD_LIST_SIZE),
                 reportRepository.recentPayments(org, DASHBOARD_LIST_SIZE));
-    }
-
-    @Transactional(readOnly = true)
-    public ProfitAndLossResponse profitAndLoss(LocalDate from, LocalDate to) {
-        checkPeriod(from, to);
-        Long org = organizationId();
-        BigDecimal sales = money(reportRepository.salesTotal(org, from, to));
-        List<CategoryAmount> expenses = reportRepository.expensesByCategory(org, from, to);
-        BigDecimal totalExpenses = money(sum(expenses, CategoryAmount::amount));
-        return new ProfitAndLossResponse(from, to, sales, expenses, totalExpenses, sales.subtract(totalExpenses));
     }
 
     /** As of today only: amounts paid are stored as they are now, not as they were on an earlier date. */
@@ -179,13 +167,6 @@ public class ReportService {
 
     private static BigDecimal amount(Map<LocalDate, BigDecimal> byMonth, LocalDate month) {
         return money(byMonth.getOrDefault(month, BigDecimal.ZERO));
-    }
-
-    private static BigDecimal sumFrom(Map<LocalDate, BigDecimal> byMonth, LocalDate start) {
-        return byMonth.entrySet().stream()
-                .filter(entry -> !entry.getKey().isBefore(start))
-                .map(Map.Entry::getValue)
-                .reduce(BigDecimal.ZERO, BigDecimal::add);
     }
 
     private static <T> BigDecimal sum(List<T> rows, Function<T, BigDecimal> field) {

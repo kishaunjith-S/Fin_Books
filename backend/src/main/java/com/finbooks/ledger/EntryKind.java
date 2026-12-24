@@ -1,6 +1,6 @@
 package com.finbooks.ledger;
 
-/** What a journal entry records (V14 ck_journal_entries_kind). */
+/** What a journal entry records (V15 ck_journal_entries_kind). */
 public enum EntryKind {
     INVOICE_ISSUED,
     INVOICE_VOIDED,
@@ -8,5 +8,11 @@ public enum EntryKind {
     PAYMENT_DELETED,
     EXPENSE_RECORDED,
     EXPENSE_REVERSED,
-    MANUAL
+    MANUAL,
+    MANUAL_REVERSED;
+
+    /** Entries people write themselves, with no invoice, payment or expense behind them. */
+    public boolean isManual() {
+        return this == MANUAL || this == MANUAL_REVERSED;
+    }
 }

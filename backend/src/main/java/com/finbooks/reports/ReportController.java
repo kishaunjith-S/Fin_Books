@@ -10,7 +10,6 @@ import org.springframework.web.bind.annotation.RestController;
 import com.finbooks.reports.ReportModels.AgingResponse;
 import com.finbooks.reports.ReportModels.DashboardResponse;
 import com.finbooks.reports.ReportModels.GstSummaryResponse;
-import com.finbooks.reports.ReportModels.ProfitAndLossResponse;
 import com.finbooks.reports.ReportModels.SalesByCustomerResponse;
 import com.finbooks.reports.ReportModels.SalesByItemResponse;
 
@@ -31,11 +30,6 @@ public class ReportController {
     @GetMapping("/dashboard")
     public DashboardResponse dashboard() {
         return reportService.dashboard();
-    }
-
-    @GetMapping("/reports/profit-and-loss")
-    public ProfitAndLossResponse profitAndLoss(@RequestParam LocalDate from, @RequestParam LocalDate to) {
-        return reportService.profitAndLoss(from, to);
     }
 
     @GetMapping("/reports/receivables-aging")

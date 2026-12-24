@@ -14,19 +14,45 @@ export const REPORTS = [
   {
     key: 'profit-and-loss',
     title: 'Profit and loss',
-    description: 'Sales on issued invoices and expenses by category, before GST.',
+    description: 'Income and expense accounts from the ledger, before GST: invoices, expenses and manual journals.',
     dates: 'period',
-    table: (data) => ({
-      columns: [text('Line'), money('Amount')],
-      rows: [
-        ['Sales', Number(data.sales)],
-        ...data.expenses.map((e) => [`Expense: ${e.name}`, -Number(e.amount)]),
-      ],
-      totals: [
-        ['Total expenses', -Number(data.totalExpenses)],
-        ['Profit', Number(data.profit)],
-      ],
-    }),
+    table: (data) => {
+      const section = (name, amounts) => amounts.map((a) => [name, a.code, a.name, Number(a.amount)])
+      return {
+        columns: [text('Section'), text('Code'), text('Account'), money('Amount')],
+        rows: [...section('Income', data.income), ...section('Expenses', data.expenses)],
+        totals: [
+          ['Total income', null, null, Number(data.totalIncome)],
+          ['Total expenses', null, null, Number(data.totalExpenses)],
+          ['Profit', null, null, Number(data.profit)],
+        ],
+      }
+    },
+  },
+  {
+    key: 'balance-sheet',
+    title: 'Balance sheet',
+    description: 'What the business has, owes and what belongs to its owners on a date. '
+      + 'Profit to date is shown in equity until the year is closed. Assets always equal liabilities plus equity.',
+    dates: 'asOf',
+    table: (data) => {
+      const section = (name, amounts) => amounts.map((a) => [name, a.code, a.name, Number(a.amount)])
+      return {
+        columns: [text('Section'), text('Code'), text('Account'), money('Amount')],
+        rows: [
+          ...section('Assets', data.assets),
+          ...section('Liabilities', data.liabilities),
+          ...section('Equity', data.equity),
+          ['Equity', null, 'Profit to date', Number(data.profitToDate)],
+        ],
+        totals: [
+          ['Total assets', null, null, Number(data.totalAssets)],
+          ['Total liabilities', null, null, Number(data.totalLiabilities)],
+          ['Total equity', null, null, Number(data.totalEquity)],
+          ['Total liabilities and equity', null, null, Number(data.totalLiabilitiesAndEquity)],
+        ],
+      }
+    },
   },
   {
     key: 'receivables-aging',

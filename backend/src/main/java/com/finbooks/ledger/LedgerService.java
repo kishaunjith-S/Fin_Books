@@ -103,13 +103,14 @@ public class LedgerService {
         post(kind, sourceId, date, description, postings);
     }
 
-    private void saveReversal(JournalEntry entry, EntryKind reversalKind, String description) {
+    /** The reversing entry of entry: same date, debits and credits swapped. Also used for manual journals. */
+    JournalEntry saveReversal(JournalEntry entry, EntryKind reversalKind, String description) {
         JournalEntry reversal = new JournalEntry(organizationService.getCurrentOrganizationReference(),
                 entry.getEntryDate(), reversalKind, entry.getSourceId(), description, entry.getId());
         for (JournalLine line : entry.getLines()) {
             reversal.addLine(line.getAccount(), line.getCredit(), line.getDebit());
         }
-        entryRepository.save(reversal);
+        return entryRepository.save(reversal);
     }
 
     private boolean samePosting(JournalEntry entry, LocalDate date, List<Posting> postings, Long organizationId) {

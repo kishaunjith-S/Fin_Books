@@ -203,8 +203,9 @@ class ReportServiceTest {
         assertThat(dashboard.salesThisMonth()).isEqualTo(rupees("1015"));
         assertThat(dashboard.receivedThisMonth()).isEqualTo(rupees("360"));
         assertThat(dashboard.expensesThisMonth()).isEqualTo(rupees("400"));
-        // Since 1 April 2026: sales 3935 - expenses (400 + 1000) = 2535; i8 and the March rent are last year
-        assertThat(dashboard.profitThisFinancialYear()).isEqualTo(rupees("2535"));
+        // The year's profit comes from the ledger (Phase 9b). These records were inserted in SQL
+        // with no journal entries, so it is 0 here; JournalFlowTest checks it with real entries.
+        assertThat(dashboard.profitThisFinancialYear()).isEqualByComparingTo("0");
 
         List<MonthlyFigures> months = dashboard.lastTwelveMonths();
         assertThat(months).hasSize(12);
@@ -226,26 +227,7 @@ class ReportServiceTest {
     }
 
     @Test
-    void profitAndLossCountsIssuedInvoicesBeforeGstWithBothEndsOfThePeriodIncluded() {
-        var year = reportService.profitAndLoss(LocalDate.of(2026, 4, 1), LocalDate.of(2027, 3, 31));
-        assertThat(year.sales()).isEqualTo(rupees("3935"));
-        assertThat(year.expenses()).extracting(e -> e.name() + " " + e.amount())
-                .containsExactly("Travel 1000.00", "Rent 400.00");
-        assertThat(year.totalExpenses()).isEqualTo(rupees("1400"));
-        assertThat(year.profit()).isEqualTo(rupees("2535"));
-
-        assertThat(reportService.profitAndLoss(LocalDate.of(2026, 4, 1), LocalDate.of(2026, 4, 1)).sales())
-                .isEqualTo(rupees("100"));
-        assertThat(reportService.profitAndLoss(LocalDate.of(2026, 3, 31), LocalDate.of(2026, 3, 31)).sales())
-                .isEqualTo(rupees("50"));
-    }
-
-    @Test
     void emptyPeriodGivesZerosNotErrors() {
-        var empty = reportService.profitAndLoss(LocalDate.of(2025, 1, 1), LocalDate.of(2025, 1, 31));
-        assertThat(empty.sales()).isEqualTo(rupees("0"));
-        assertThat(empty.expenses()).isEmpty();
-        assertThat(empty.profit()).isEqualTo(rupees("0"));
         assertThat(reportService.salesByCustomer(LocalDate.of(2025, 1, 1), LocalDate.of(2025, 1, 31)).totals().sales())
                 .isEqualTo(rupees("0"));
     }
@@ -308,7 +290,7 @@ class ReportServiceTest {
 
     @Test
     void periodsAreChecked() {
-        assertThatThrownBy(() -> reportService.profitAndLoss(LocalDate.of(2027, 1, 2), LocalDate.of(2027, 1, 1)))
+        assertThatThrownBy(() -> reportService.salesByCustomer(LocalDate.of(2027, 1, 2), LocalDate.of(2027, 1, 1)))
                 .isInstanceOf(BadRequestException.class);
         assertThatThrownBy(() -> reportService.gstSummary(LocalDate.of(2020, 1, 1), LocalDate.of(2026, 1, 1)))
                 .isInstanceOf(BadRequestException.class).hasMessageContaining("5 years");

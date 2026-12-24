@@ -38,6 +38,18 @@ class LedgerQueries {
                 (row, n) -> new Totals(row.getLong("id"), row.getBigDecimal("debits"), row.getBigDecimal("credits")));
     }
 
+    /** Every account with a line dated from..to, with its totals in that period (profit and loss). */
+    List<Totals> totalsBetween(Long organizationId, LocalDate from, LocalDate to) {
+        return jdbc.query("""
+                SELECT l.account_id, SUM(l.debit) AS debits, SUM(l.credit) AS credits
+                FROM journal_lines l JOIN journal_entries e ON e.id = l.journal_entry_id
+                WHERE l.organization_id = :org AND e.entry_date BETWEEN CAST(:from AS date) AND CAST(:to AS date)
+                GROUP BY l.account_id""",
+                new MapSqlParameterSource("org", organizationId).addValue("from", from).addValue("to", to),
+                (row, n) -> new Totals(row.getLong("account_id"), row.getBigDecimal("debits"),
+                        row.getBigDecimal("credits")));
+    }
+
     /** One account's totals before a date (for the opening balance of a period). */
     Totals totalsBefore(Long organizationId, Long accountId, LocalDate before) {
         return jdbc.queryForObject("""

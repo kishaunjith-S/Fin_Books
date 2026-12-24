@@ -78,6 +78,11 @@ public class Account {
         return account;
     }
 
+    /** An account the organization adds itself (a loan, a second bank account, other income, ...). */
+    static Account custom(Organization organization, String code, String name, AccountType type) {
+        return new Account(organization, code, name, type);
+    }
+
     @PrePersist
     void onCreate() {
         this.createdAt = Instant.now();
@@ -85,6 +90,19 @@ public class Account {
 
     void rename(String name) {
         this.name = name;
+    }
+
+    void changeCode(String code) {
+        this.code = code;
+    }
+
+    void setActive(boolean active) {
+        this.active = active;
+    }
+
+    /** System accounts and category accounts are managed by the app, not edited by hand. */
+    public boolean isManagedByApp() {
+        return systemKey != null || expenseCategoryId != null;
     }
 
     public Long getId() {
