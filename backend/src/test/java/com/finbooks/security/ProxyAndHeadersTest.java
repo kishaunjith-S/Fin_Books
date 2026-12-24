@@ -58,6 +58,8 @@ class ProxyAndHeadersTest {
         assertThat(response.headers().firstValue("X-Frame-Options")).hasValue("DENY");
         // Plain HTTP: telling the browser "HTTPS only" here would mean nothing.
         assertThat(response.headers().firstValue("Strict-Transport-Security")).isEmpty();
+        // The temporary address probe stays off unless switched on.
+        assertThat(response.headers().firstValue("X-Debug-Client")).isEmpty();
     }
 
     @Test
