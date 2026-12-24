@@ -186,4 +186,6 @@ PostgreSQL runs as a Windows service ([ADR 004](decisions/004-postgres-native-in
 
 One Docker image ([Dockerfile](../Dockerfile), [ADR 013](decisions/013-one-image-production-profile.md)) runs the jar with the React build inside `static/`; Spring Boot serves both the pages and `/api` on one port, so the browser talks to one address, as it does through Vite's proxy in development. The `prod` profile adds forwarded-header support, graceful shutdown, a small connection pool and JSON logs; the host checks `/actuator/health/liveness` and `/readiness`. Secrets come only from the host's environment variables.
 
+The public demo runs on Render's free plan with a Neon PostgreSQL database ([render.yaml](../render.yaml), [docs/deployment.md](deployment.md), [ADR 015](decisions/015-free-deployment-render-neon.md)). Render deploys a commit after GitHub Actions passed. The image's class archive (CDS) and the small-machine JVM settings keep the start on 0.1 CPU near 70 seconds.
+
 Requests pass through RequestIdFilter, then RateLimitFilter (only `/api/auth/*`, per client address), then Spring Security, which adds the browser security headers (CSP, HSTS behind HTTPS, referrer and permissions policies) to every response ([ADR 014](decisions/014-rate-limits-headers-audit-log.md)).

@@ -1,0 +1,41 @@
+# Render Blueprint: how Render runs Fin_Books (Phase 10c, ADR 015). Render reads this file when
+# you create a Blueprint from the repository; docs/deployment.md has the steps.
+#
+# Free plan only. With no payment card on the Render account nothing can be charged: going
+# over the free limits suspends the service until the next month instead.
+
+services:
+  - type: web
+    name: fin-books
+    runtime: docker
+    dockerfilePath: ./Dockerfile
+    dockerContext: .
+    plan: free             # 0.1 CPU, 512 MB; sleeps after 15 idle minutes
+    region: singapore      # next to the Neon database (AWS Singapore); cannot be changed later
+    branch: main
+    # Deploy a push only after every GitHub Actions check on it passed.
+    autoDeployTrigger: checksPass
+    # Liveness, not readiness: Render checks a running app every few seconds, and readiness
+    # queries the database. That would keep Neon awake all month and use up its free compute.
+    # A database that cannot be reached still never goes live: startup runs Flyway against it.
+    healthCheckPath: /actuator/health/liveness
+    envVars:
+      # Asked for once, in Render's dashboard, when the Blueprint is created. Never in git.
+      - key: DB_URL          # jdbc:postgresql://<Neon host>/<database>?sslmode=require
+        sync: false
+      - key: DB_USERNAME
+        sync: false
+      - key: DB_PASSWORD
+        sync: false
+      # Render makes a random 256-bit key (Base64) itself: nobody types or sees it.
+      - key: JWT_SECRET
+        generateValue: true
+      # A 0.1-CPU machine: start fast rather than run at full speed (ADR 015).
+      # SerialGC: the simplest collector, no background threads. TieredStopAtLevel=1: compile
+      # with the quick compiler only. Lazy initialization: create each bean when first used.
+      - key: JAVA_TOOL_OPTIONS
+        value: "-XX:MaxRAMPercentage=70 -XX:+UseSerialGC -XX:TieredStopAtLevel=1 -Xss512k -XX:+ExitOnOutOfMemoryError"
+      - key: SPRING_MAIN_LAZY_INITIALIZATION
+        value: "true"
+      - key: DB_POOL_SIZE
+        value: "3"
