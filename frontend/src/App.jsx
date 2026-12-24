@@ -1,34 +1,40 @@
+import { lazy, Suspense } from 'react'
 import { Route, Routes } from 'react-router'
+import { PageSkeleton } from './components/Skeleton'
 import RequireAuth from './auth/RequireAuth'
 import AppLayout from './components/layout/AppLayout'
-import InvitePage from './pages/auth/InvitePage'
-import LoginPage from './pages/auth/LoginPage'
-import SignupPage from './pages/auth/SignupPage'
-import DashboardPage from './pages/DashboardPage'
-import InvoiceListPage from './pages/invoices/InvoiceListPage'
-import InvoicePage from './pages/invoices/InvoicePage'
-import ItemFormPage from './pages/items/ItemFormPage'
-import ItemListPage from './pages/items/ItemListPage'
-import ExpenseCategoriesPage from './pages/expenses/ExpenseCategoriesPage'
-import ExpenseFormPage from './pages/expenses/ExpenseFormPage'
-import ExpenseListPage from './pages/expenses/ExpenseListPage'
-import NotFoundPage from './pages/NotFoundPage'
-import TeamPage from './pages/team/TeamPage'
-import ActivityPage from './pages/activity/ActivityPage'
-import AppearancePage from './pages/settings/AppearancePage'
-import ReportsPage from './pages/reports/ReportsPage'
-import AccountsPage from './pages/accounts/AccountsPage'
-import AccountLedgerPage from './pages/accounts/AccountLedgerPage'
-import JournalFormPage from './pages/journals/JournalFormPage'
-import JournalListPage from './pages/journals/JournalListPage'
-import JournalPage from './pages/journals/JournalPage'
-import PaymentFormPage from './pages/payments/PaymentFormPage'
-import PaymentListPage from './pages/payments/PaymentListPage'
-import PaymentPage from './pages/payments/PaymentPage'
-import CustomerFormPage from './pages/customers/CustomerFormPage'
-import CustomerListPage from './pages/customers/CustomerListPage'
-import VendorFormPage from './pages/vendors/VendorFormPage'
-import VendorListPage from './pages/vendors/VendorListPage'
+const InvitePage = lazy(() => import('./pages/auth/InvitePage'))
+const LoginPage = lazy(() => import('./pages/auth/LoginPage'))
+const SignupPage = lazy(() => import('./pages/auth/SignupPage'))
+const DashboardPage = lazy(() => import('./pages/DashboardPage'))
+const InvoiceListPage = lazy(() => import('./pages/invoices/InvoiceListPage'))
+const InvoicePage = lazy(() => import('./pages/invoices/InvoicePage'))
+const ItemFormPage = lazy(() => import('./pages/items/ItemFormPage'))
+const ItemListPage = lazy(() => import('./pages/items/ItemListPage'))
+const ExpenseCategoriesPage = lazy(() => import('./pages/expenses/ExpenseCategoriesPage'))
+const ExpenseFormPage = lazy(() => import('./pages/expenses/ExpenseFormPage'))
+const ExpenseListPage = lazy(() => import('./pages/expenses/ExpenseListPage'))
+const NotFoundPage = lazy(() => import('./pages/NotFoundPage'))
+const TeamPage = lazy(() => import('./pages/team/TeamPage'))
+const ActivityPage = lazy(() => import('./pages/activity/ActivityPage'))
+const AppearancePage = lazy(() => import('./pages/settings/AppearancePage'))
+const ReportsPage = lazy(() => import('./pages/reports/ReportsPage'))
+const AccountsPage = lazy(() => import('./pages/accounts/AccountsPage'))
+const AccountLedgerPage = lazy(() => import('./pages/accounts/AccountLedgerPage'))
+const JournalFormPage = lazy(() => import('./pages/journals/JournalFormPage'))
+const JournalListPage = lazy(() => import('./pages/journals/JournalListPage'))
+const JournalPage = lazy(() => import('./pages/journals/JournalPage'))
+const PaymentFormPage = lazy(() => import('./pages/payments/PaymentFormPage'))
+const PaymentListPage = lazy(() => import('./pages/payments/PaymentListPage'))
+const PaymentPage = lazy(() => import('./pages/payments/PaymentPage'))
+const CustomerFormPage = lazy(() => import('./pages/customers/CustomerFormPage'))
+const CustomerListPage = lazy(() => import('./pages/customers/CustomerListPage'))
+const VendorFormPage = lazy(() => import('./pages/vendors/VendorFormPage'))
+const VendorListPage = lazy(() => import('./pages/vendors/VendorListPage'))
+
+// Every page is its own file in the build, downloaded the first time it is opened, so the
+// login page does not wait for the invoice editor or the reports. The layout and the route
+// guard stay in the main file because every signed-in page needs them.
 
 // The route table: which page renders for which URL.
 // /login, /signup and /invite/:token are open to anyone. Everything else sits inside <RequireAuth>,
@@ -36,6 +42,7 @@ import VendorListPage from './pages/vendors/VendorListPage'
 // in its <Outlet />, so every page shares the same sidebar and top bar.
 function App() {
   return (
+    <Suspense fallback={<PageSkeleton />}>
     <Routes>
       <Route path="login" element={<LoginPage />} />
       <Route path="signup" element={<SignupPage />} />
@@ -75,6 +82,7 @@ function App() {
         </Route>
       </Route>
     </Routes>
+    </Suspense>
   )
 }
 
