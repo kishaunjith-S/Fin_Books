@@ -143,3 +143,7 @@ To work on the code (run the backend and frontend separately, run the tests), fo
 ## About
 
 Fin_Books is a portfolio project, inspired by Zoho Books, built to learn full-stack development the way it is done in industry: Spring Boot and React, thorough tests, recorded design decisions and continuous delivery. It is a demonstration, not a certified accounting product: keep nothing in the live demo you cannot lose.
+
+## Contributing and licence
+
+Contributions are welcome: see [CONTRIBUTING.md](CONTRIBUTING.md). Fin_Books is released under the [MIT License](LICENSE).
