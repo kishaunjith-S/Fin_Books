@@ -1,6 +1,6 @@
 # Fin_Books Progress Tracker
 
-Last updated: 2026-12-23
+Last updated: 2026-12-24
 
 ## Current position
 
@@ -20,8 +20,8 @@ Last updated: 2026-12-23
 | Done in Phase 8 | Dashboard (receivables, overdue, this month's sales, money received and expenses, profit for the financial year, 12-month chart, most overdue invoices, recent payments); reports page with profit and loss, receivables aging, sales by customer, sales by item and GST summary, each with a period picker and CSV export |
 | Phase 9 | **Double-entry ledger, done** |
 | Done in Phase 9 | 9a: chart of accounts and journal entries (V14) with database guards, automatic posting from invoices, payments and expenses, reversals, existing records posted by the migration, chart of accounts and account ledger screens, trial balance. 9b: manual journals and their reversal, accounts people add (edit, deactivate), profit and loss and balance sheet from the ledger |
-| Phase 10 | **Production readiness, in progress** |
-| Done in Phase 10 | 10a: one Docker image (React app + API), `prod` profile, Actuator health checks, JSON logs with request ids, docker compose, tests on Testcontainers, CI builds the image. 10b: per-address rate limits on login, sign-up, refresh and invitations (429), CSP/HSTS/referrer/permissions headers, an append-only audit log with an admin Activity page, nightly clean-up of expired tokens and invitations |
+| Phase 10 | **Production readiness: 10a, 10b and 10c done; 10d next** |
+| Done in Phase 10 | 10a: one Docker image (React app + API), `prod` profile, Actuator health checks, JSON logs with request ids, docker compose, tests on Testcontainers, CI builds the image. 10b: per-address rate limits on login, sign-up, refresh and invitations (429), CSP/HSTS/referrer/permissions headers, an append-only audit log with an admin Activity page, nightly clean-up of expired tokens and invitations. 10c: free public deployment at https://fin-books.onrender.com (Render + Neon), deploys only after CI passes, starts in about 70 s on 0.1 CPU, rate limit checked live behind Cloudflare |
 | Exact next step | Phase 10d: performance (seed about 10k records, EXPLAIN ANALYZE, indexes, k6, frontend code splitting, a smaller image) |
 
 ## Roadmap
@@ -37,7 +37,7 @@ Last updated: 2026-12-23
 | 7 | Authentication and security (JWT, roles, organization isolation) | ✅ Complete |
 | 8 | Dashboard and reports | ✅ Complete |
 | 9 | Advanced accounting (double entry, ledger, trial balance) | ✅ Done |
-| 10 | Production readiness (Docker, deployment, performance) | 🔄 10a, 10b and 10c done (live at https://fin-books.onrender.com); next 10d (public demo: container host + managed PostgreSQL) and 10d |
+| 10 | Production readiness (Docker, deployment, performance) | 🔄 10a, 10b and 10c done (live at https://fin-books.onrender.com); next 10d (performance) |
 
 ## Phase 1: completed tasks
 
@@ -184,7 +184,7 @@ Last updated: 2026-12-23
 | No CORS configuration | Not needed: the image serves pages and API from one address ([ADR 013](decisions/013-one-image-production-profile.md)) |
 | The image is 832 MB: the Java runtime base and the class archive (about 100 MB) | A smaller base or a trimmed runtime (jlink) in Phase 10d |
 | On Render's free plan a sleeping app takes about 2 minutes to answer the first visitor | Accepted to stay free (ADR 015); a GraalVM native image would start in about a second |
-| `.env` is found relative to the start folder, so the backend must start from `backend/` | Accepted; documented in the README |
+| `.env` is found relative to the start folder, so the backend must start from `backend/` | Accepted; documented in docs/development.md |
 
 ## Testing status
 

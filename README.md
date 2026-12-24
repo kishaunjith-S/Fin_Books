@@ -1,142 +1,126 @@
+<div align="center">
+
 # Fin_Books
 
+**GST-ready accounting for Indian small businesses: invoices, payments, expenses and real double-entry books, in one place.**
+
 [![CI](https://github.com/kishaunjith-S/Fin_Books/actions/workflows/ci.yml/badge.svg)](https://github.com/kishaunjith-S/Fin_Books/actions/workflows/ci.yml)
+![Java 21](https://img.shields.io/badge/Java-21-007396)
+![Spring Boot 4.2](https://img.shields.io/badge/Spring%20Boot-4.2-6DB33F)
+![React 19](https://img.shields.io/badge/React-19-61DAFB)
+![PostgreSQL 18](https://img.shields.io/badge/PostgreSQL-18-336791)
 
-A full-stack accounting and financial management app inspired by Zoho Books, built to learn Spring Boot and React properly: invoicing with GST, payments, expenses, reports and, later, double-entry bookkeeping.
+### [Try the live demo →](https://fin-books.onrender.com)
 
-## Tech stack
+<sub>Hosted on a free plan: if nobody has visited for 15 minutes, the first page takes about 2 minutes to wake up. After that it is instant.</sub>
+
+</div>
+
+---
+
+## Why Fin_Books
+
+Small businesses in India need three things from their accounts: invoices that get GST right, an honest picture of who owes what, and books an accountant can trust. Fin_Books does all three without spreadsheets.
+
+- **GST done for you.** Pick the customer and the items; Fin_Books works out CGST and SGST, or IGST, from the place of supply, and checks each GSTIN against its state.
+- **Books that always balance.** Every invoice, payment and expense posts a double-entry journal automatically. The trial balance, profit and loss and balance sheet come straight from the ledger.
+- **Built for a team.** Invite your accountant and partners, give each a role, and see who changed what.
+- **Your data stays yours.** Each organization's records are walled off on the server, on every request.
+
+## Features
+
+### 💼 Sales and invoicing
+- Customers and items with GST details, search and filters
+- Draft invoices with live totals; issue with gap-free numbers (`INV-000001`, `INV-000002`, ...); void instead of delete, so nothing disappears
+- Print-ready **PDF invoices** with the amount in words and Indian ₹ grouping (₹1,25,000.00)
+
+### 💸 Payments and expenses
+- Record a payment once and **split it across several invoices**; balances and statuses update themselves
+- Expenses by category, with GST worked out only when the vendor is GST-registered
+- Vendor records alongside customers
+
+### 📒 Accounting
+- **Double-entry ledger** posted automatically by invoices, payments and expenses
+- Manual journals for opening balances, owner's capital and loans, with one-click reversal
+- A chart of accounts you can extend, and a ledger for every account
+- **Trial balance, profit and loss and balance sheet** read from the ledger
+
+### 📊 Dashboard and reports
+- A dashboard with receivables, overdue invoices, this month's sales, money in and expenses, profit for the financial year and a 12-month chart
+- Reports: profit and loss, receivables aging, sales by customer, sales by item and GST summary, each for any period and exportable to **CSV**
+
+### 👥 Teams and security
+- Sign up in seconds: your organization is created with you as its admin
+- **Invite people by link** as admin, accountant or viewer; switch between organizations
+- Roles checked by the server on every request, not just hidden buttons
+- An **Activity page** with an append-only audit log of every change
+- Short-lived login tokens with rotating refresh, login lockout, rate limits, and strict browser security headers (CSP, HSTS)
+
+## Built to production standards
+
+| | |
+|---|---|
+| **Tested** | 312 backend tests on a real PostgreSQL (Testcontainers) and 133 frontend tests; key logic checked with mutation testing |
+| **Continuous integration** | Every push and pull request runs the tests, lint, a production build, a secrets check and the Docker image build on GitHub Actions |
+| **Continuous delivery** | Render deploys `main` automatically, but only after every check has passed |
+| **Safe database changes** | Versioned Flyway migrations, plus database-level guards so the books cannot be unbalanced |
+| **Observability** | Health checks, structured JSON logs, and a request id on every response for tracing problems |
+| **Runs anywhere** | One Docker image serves the app and the API, tuned to start in about 70 seconds on a 0.1-CPU free machine |
+
+## How it works
+
+```mermaid
+flowchart LR
+    Browser["Browser<br/>React 19 + Vite + Tailwind"] -->|HTTPS| Edge["Cloudflare + Render"]
+    Edge --> App["Spring Boot 4.2 on Java 21<br/>serves the React app and /api"]
+    App -->|JPA + Flyway| DB[("PostgreSQL 18<br/>on Neon")]
+```
+
+The backend is a **modular monolith**: one deployable application, split into feature modules (`customer`, `invoice`, `payment`, `ledger`, `audit`, ...) under `com.finbooks`. Each module owns its controllers, services, DTOs and repositories. Money is always `BigDecimal`, and the organization a request works on always comes from the login token, never from the browser.
 
 | Layer | Technology |
 |---|---|
-| Backend | Java 21, Spring Boot 4.2, Maven |
-| Database | PostgreSQL 18, Spring Data JPA (Hibernate), Flyway |
-| Frontend | React 19, Vite, React Router, Tailwind CSS, Axios |
+| Frontend | React 19, Vite, React Router, Tailwind CSS, Axios, Vitest |
+| Backend | Java 21, Spring Boot 4.2, Spring Security (JWT), Bean Validation, Maven |
+| Data | PostgreSQL 18, Spring Data JPA (Hibernate), Flyway |
+| Delivery | Docker, GitHub Actions, Render (app), Neon (database) |
 
-The backend is a **modular monolith**: one deployable application, split into feature modules (`customer`, `invoice`, `payment`, ...) under `com.finbooks`.
+More in [docs/architecture.md](docs/architecture.md).
 
-## Repository layout
+## Quick start
 
-```
-Fin_Books/
-├── backend/            Spring Boot API (com.finbooks)
-├── frontend/           React app (Vite)
-├── docs/               Architecture, database design, decisions and progress
-├── Dockerfile          the production image: React app + API in one container
-├── render.yaml         how Render runs that image (free plan, deploys after CI passes)
-└── docker-compose.yml  runs that image with its own PostgreSQL, to try it locally
-```
+Run the whole product on your own machine (needs [Docker Desktop](https://www.docker.com/products/docker-desktop/)):
 
-- [PROJECT_GUIDELINES.md](PROJECT_GUIDELINES.md): the rules this codebase follows
-- [docs/architecture.md](docs/architecture.md): how the pieces fit together
-- [docs/database-design.md](docs/database-design.md): schema conventions and planned tables
-- [docs/decisions/](docs/decisions/): why the big choices were made
-- [docs/progress.md](docs/progress.md): what is done and what is next
-
-## Running the backend
-
-Requirements: Java 21 and PostgreSQL 18. Maven is downloaded by the included wrapper.
-
-### One-time database setup
-
-1. Create the app's database user and database (asks for the `postgres` password, then a new password for `finbooks_app`):
+1. Copy [backend/.env.example](backend/.env.example) to `backend/.env` and set two values: `DB_PASSWORD` (any password for the local database) and `JWT_SECRET` (your own random key; the [developer guide](docs/development.md) shows how to make one). Git never commits this file.
+2. Start it from the repository root:
 
    ```powershell
-   & "C:\Program Files\PostgreSQL\18\bin\psql.exe" -U postgres -f docs\setup\create-database.sql
+   docker compose --env-file backend/.env up --build
    ```
 
-2. Save that `finbooks_app` password in `backend\.env` (Git ignores this file):
+3. Open http://localhost:8080 and choose **Create an account**.
 
-   ```powershell
-   powershell -ExecutionPolicy Bypass -File docs\setup\set-db-password.ps1
-   ```
+To work on the code (run the backend and frontend separately, run the tests), follow the [developer guide](docs/development.md). To put your own copy online for free, follow the [deployment guide](docs/deployment.md).
 
-   `backend\.env.example` lists every setting the app reads.
+## Documentation
 
-3. Make your own key for signing login tokens and add it to `backend\.env` as `JWT_SECRET=...`. This prints 48 random bytes as Base64:
+| Guide | What it covers |
+|---|---|
+| [Developer guide](docs/development.md) | Setting up, running and testing the backend and frontend; CI |
+| [Deployment guide](docs/deployment.md) | Free hosting on Render and Neon, step by step; rollback |
+| [Architecture](docs/architecture.md) | How the pieces fit together |
+| [Database design](docs/database-design.md) | Tables, conventions and the ledger |
+| [Decision records](docs/decisions/) | Why each big choice was made (15 records) |
+| [Progress](docs/progress.md) | What is done, what is next, known issues |
+| [Project guidelines](PROJECT_GUIDELINES.md) | The rules this codebase follows |
 
-   ```powershell
-   $b = New-Object byte[] 48; [Security.Cryptography.RandomNumberGenerator]::Create().GetBytes($b); [Convert]::ToBase64String($b)
-   ```
+## Roadmap
 
-   Keep it private: anyone with it could log in as anyone. The backend will not start without it.
+- ✅ Invoicing with GST, payments, expenses, double-entry ledger, reports, teams and roles
+- ✅ Production readiness: one Docker image, security hardening, audit log, free public deployment
+- 🔜 Performance: realistic data volumes, query tuning and indexes, load tests, faster page loads
+- 🔜 Emailing invoices to customers and storing their PDFs
 
-### Logging in
+## About
 
-Open the app and choose **Create an account**: this makes a new, empty organization with you as its admin. To work with the sample data from earlier phases (Demo Company) instead, run the dev-only script [docs/setup/join-demo-company.sql](docs/setup/join-demo-company.sql) after signing up (instructions inside), then log in again.
-
-### Start it
-
-Run Maven commands from inside `backend\`:
-
-```powershell
-cd backend
-.\mvnw.cmd spring-boot:run
-```
-
-Then check it is up:
-
-```powershell
-curl.exe http://localhost:8080/api/health
-```
-
-Expected response:
-
-```json
-{"status":"UP","application":"fin-books","timestamp":"..."}
-```
-
-Run the tests. By default they start their own throwaway PostgreSQL in Docker (Testcontainers), so Docker Desktop must be running; nothing touches your development database:
-
-```powershell
-cd backend
-.\mvnw.cmd test
-```
-
-Without Docker, run them against the development database instead (they clean up after themselves):
-
-```powershell
-.\mvnw.cmd test -P dev-db
-```
-
-## Running the production image
-
-The same image a host runs: the React app and the API in one container (`Dockerfile`), with its own PostgreSQL (`docker-compose.yml`). Docker Desktop must be running. From the repository root:
-
-```powershell
-docker compose --env-file backend/.env up --build
-```
-
-Open http://localhost:8080. `--env-file` reads `DB_PASSWORD` and `JWT_SECRET` from your `backend\.env`; nothing secret is written in the compose file. `docker compose down -v` removes the image's database (your development database is not touched). Health checks: `/actuator/health/liveness` and `/actuator/health/readiness`.
-
-## Deploying
-
-Fin_Books deploys for free to Render (the app) and Neon (PostgreSQL): It runs at **https://fin-books.onrender.com**; [docs/deployment.md](docs/deployment.md) has the steps. On the free plan a sleeping app takes about 2 minutes to wake.
-
-## Running the frontend
-
-Requirements: Node.js 20 or newer. Run npm commands from inside `frontend\`:
-
-```powershell
-cd frontend
-npm install
-npm run dev
-```
-
-Tests: `npm test` (Vitest, no backend needed: the API is mocked). Lint: `npm run lint`.
-
-Open http://localhost:5173. Start the backend first: the screens load their data from it. During development Vite forwards every `/api/...` request to Spring Boot on port 8080 (see `frontend/vite.config.js`).
-
-## Continuous integration
-
-Every push to `main` and every pull request runs [.github/workflows/ci.yml](.github/workflows/ci.yml) on GitHub Actions, in three parallel jobs, then a fourth:
-
-- **No secrets committed:** fails if any `.env` file (other than `.env.example`) is tracked by git.
-- **Backend:** Java 21; `./mvnw test` starts a throwaway PostgreSQL 18 with Testcontainers, Flyway builds the schema from V1, and every test runs.
-- **Frontend:** `npm ci`, then lint, tests and a production build.
-- **Docker image builds:** once the three pass, the production image is built (not published yet).
-
-The results show as ✓ or ✗ next to each commit on GitHub, and the badge above shows the latest run on `main`. Render deploys each push to `main` once all of these checks pass ([docs/deployment.md](docs/deployment.md)).
-
-## Status
-
-Phases 1–4 done: foundation, Spring Boot fundamentals, organization/customer/vendor APIs, and the React app (layout, customer and vendor screens, tests). Phase 5 (invoicing) done: items, the invoice API (drafts with GST, issue with consecutive numbers, void), GST rules (no GST without a GSTIN, GSTIN must match its state), the invoice screens (list, draft editor with live totals, issue, void) and PDF download (amount in words, Indian ₹ grouping). Phase 6 (payments and expenses) done: payments received (one payment split across invoices, balances and statuses kept in step, delete to undo) and expenses (categories, GST worked out by the backend, only GST-registered vendors charge it). Phase 7a (authentication) done: sign-up and login, short-lived JWT access tokens with rotating refresh tokens, and every API call limited to the logged-in user's organization. Phase 7b done: invitation links, roles (admin, accountant, viewer) checked on every request, a team page and an organization switcher. Phase 8 done: a dashboard (receivables, overdue, this month's figures, profit for the financial year, a 12-month chart) and reports (profit and loss, receivables aging, sales by customer and by item, GST summary) with CSV export. Phase 9 done: a double-entry ledger that invoices, payments and expenses post to automatically, manual journals (opening balances, owner's capital, loans), a chart of accounts you can add to, account ledgers, and a trial balance, profit and loss and balance sheet read from the ledger. Phase 10a done: one Docker image serving the app and API, a production profile with health checks and JSON logs, and tests on their own PostgreSQL. Phase 10b done: rate limits on login and sign-up, browser security headers, an audit log with an Activity page for admins, and a nightly clean-up. Phase 10c: a free deployment on Render and Neon ([docs/deployment.md](docs/deployment.md)), with faster starts on a small machine. Next: 10d (performance). Details in [docs/progress.md](docs/progress.md).
+Fin_Books is a portfolio project, inspired by Zoho Books, built to learn full-stack development the way it is done in industry: Spring Boot and React, thorough tests, recorded design decisions and continuous delivery. It is a demonstration, not a certified accounting product: keep nothing in the live demo you cannot lose.
