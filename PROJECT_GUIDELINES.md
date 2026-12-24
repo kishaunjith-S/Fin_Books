@@ -69,7 +69,8 @@ The rules this codebase follows. Architecture details are in [docs/architecture.
 ## 9. Documentation
 
 Keep these current when something changes:
-- [README.md](README.md): setup and run instructions
+- [README.md](README.md): what Fin_Books is and a quick start
+- [docs/development.md](docs/development.md): setup, run and test instructions
 - [docs/architecture.md](docs/architecture.md)
 - [docs/database-design.md](docs/database-design.md)
 - [docs/progress.md](docs/progress.md): progress tracker
