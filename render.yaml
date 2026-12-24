@@ -39,3 +39,9 @@ services:
         value: "true"
       - key: DB_POOL_SIZE
         value: "3"
+      # onrender.com sits behind Cloudflare. X-Forwarded-For names Cloudflare's edge servers,
+      # which change per request, so the login rate limit saw a new visitor every time.
+      # Cloudflare puts the real visitor in CF-Connecting-IP and overwrites any value the
+      # visitor sends. CloudflareClientAddressTest covers this.
+      - key: SERVER_TOMCAT_REMOTEIP_REMOTE_IP_HEADER
+        value: CF-Connecting-IP

@@ -40,5 +40,5 @@ Phase 10c puts Fin_Books on a public address so it can be shown in interviews. T
 ## Consequences
 - **The first visitor after 15 quiet minutes waits about 2 minutes** (wake about 60 s, start about 70 s). After that, pages answer in under a second.
 - **Rate limits and the server's memory** reset whenever Render restarts or wakes the app.
-- **Still to check on the live site:** which client address the rate limiter sees behind Render's proxy. If it is the proxy's, set `server.tomcat.remoteip.internal-proxies` or read the proxy's own client-address header.
+- **The rate limiter reads `CF-Connecting-IP` on Render.** Found on the live site: Render's `onrender.com` addresses sit behind Cloudflare, and 13 wrong logins in a row were never refused. `X-Forwarded-For` names Cloudflare's edge servers, which change per request, so every request looked like a new visitor. Cloudflare sets `CF-Connecting-IP` to the real visitor and overwrites any value the visitor sends, so `render.yaml` sets `server.tomcat.remoteip.remote-ip-header` to it. `CloudflareClientAddressTest` covers this. Elsewhere (Docker Compose, another host) the app still reads `X-Forwarded-For`.
 - **Database migrations are forward-only:** a Render rollback brings back old code but never old tables.

@@ -110,7 +110,7 @@ Open http://localhost:8080. `--env-file` reads `DB_PASSWORD` and `JWT_SECRET` fr
 
 ## Deploying
 
-Fin_Books deploys for free to Render (the app) and Neon (PostgreSQL): [docs/deployment.md](docs/deployment.md) has the steps. On the free plan a sleeping app takes about 2 minutes to wake.
+Fin_Books deploys for free to Render (the app) and Neon (PostgreSQL): It runs at **https://fin-books.onrender.com**; [docs/deployment.md](docs/deployment.md) has the steps. On the free plan a sleeping app takes about 2 minutes to wake.
 
 ## Running the frontend
 
