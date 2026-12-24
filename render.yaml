@@ -45,3 +45,7 @@ services:
       # visitor sends. CloudflareClientAddressTest covers this.
       - key: SERVER_TOMCAT_REMOTEIP_REMOTE_IP_HEADER
         value: CF-Connecting-IP
+      # TEMPORARY: answers each request with the address and proxy headers the app saw
+      # (X-Debug-Client), to see why the rate limit still misses repeat visitors. Remove after.
+      - key: FINBOOKS_DEBUG_CLIENT_ADDRESS
+        value: "true"
