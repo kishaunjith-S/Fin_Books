@@ -39,6 +39,12 @@
 			<artifactId>spring-boot-starter-webmvc</artifactId>
 		</dependency>
 
+		<!-- Health checks for the host (/actuator/health/liveness and /readiness). Only health is exposed. -->
+		<dependency>
+			<groupId>org.springframework.boot</groupId>
+			<artifactId>spring-boot-starter-actuator</artifactId>
+		</dependency>
+
 		<!-- Database: JPA/Hibernate for Java <-> table mapping, Flyway for schema migrations -->
 		<dependency>
 			<groupId>org.springframework.boot</groupId>
@@ -108,6 +114,13 @@
 			<artifactId>spring-boot-starter-security-test</artifactId>
 			<scope>test</scope>
 		</dependency>
+		<!-- Tests get their own throwaway PostgreSQL in Docker (see the surefire settings below),
+		     never the development database. -->
+		<dependency>
+			<groupId>org.testcontainers</groupId>
+			<artifactId>testcontainers-postgresql</artifactId>
+			<scope>test</scope>
+		</dependency>
 	</dependencies>
 
 	<build>
@@ -116,7 +129,51 @@
 				<groupId>org.springframework.boot</groupId>
 				<artifactId>spring-boot-maven-plugin</artifactId>
 			</plugin>
+			<!-- The JWT value is a test-only placeholder: it signs tokens inside the test run only.
+			     Which database the tests use is set by the profiles below. -->
+			<plugin>
+				<groupId>org.apache.maven.plugins</groupId>
+				<artifactId>maven-surefire-plugin</artifactId>
+				<configuration>
+					<systemPropertyVariables>
+						<finbooks.jwt.secret>dGVzdC1vbmx5LWp3dC1zZWNyZXQtbm90LWZvci1yZWFsLXVzZS0wMTIzNDU2Nzg5</finbooks.jwt.secret>
+					</systemPropertyVariables>
+				</configuration>
+			</plugin>
 		</plugins>
 	</build>
+
+	<profiles>
+		<!-- Default: a jdbc:tc: URL makes Testcontainers start one PostgreSQL 18 container on first
+		     use and keep it for the whole run (TC_DAEMON); Flyway builds the schema in it.
+		     Needs Docker running. -->
+		<profile>
+			<id>testcontainers</id>
+			<activation>
+				<activeByDefault>true</activeByDefault>
+			</activation>
+			<build>
+				<plugins>
+					<plugin>
+						<groupId>org.apache.maven.plugins</groupId>
+						<artifactId>maven-surefire-plugin</artifactId>
+						<configuration>
+							<systemPropertyVariables>
+								<spring.datasource.url>jdbc:tc:postgresql:18-alpine:///fin_books?TC_DAEMON=true</spring.datasource.url>
+								<spring.datasource.driver-class-name>org.testcontainers.jdbc.ContainerDatabaseDriver</spring.datasource.driver-class-name>
+								<spring.datasource.username>test</spring.datasource.username>
+								<spring.datasource.password>test</spring.datasource.password>
+							</systemPropertyVariables>
+						</configuration>
+					</plugin>
+				</plugins>
+			</build>
+		</profile>
+		<!-- Without Docker: `mvnw test -P dev-db` uses the development database from backend/.env,
+		     as before Phase 10. Tests clean up their own rows. -->
+		<profile>
+			<id>dev-db</id>
+		</profile>
+	</profiles>
 
 </project>

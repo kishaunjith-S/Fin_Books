@@ -16,3 +16,4 @@ One short file per significant decision: the context, what we chose, and what it
 | [010](010-reports-accrual-sql-totals.md) | Reports count sales when invoiced, before GST, and add up in SQL | Accepted |
 | [011](011-double-entry-ledger.md) | Double-entry ledger posted by the services; corrections only by reversing entries | Accepted |
 | [012](012-manual-journals-and-ledger-reports.md) | Manual journals, accounts people add, and profit and loss and balance sheet from the ledger | Accepted |
+| [013](013-one-image-production-profile.md) | One Docker image serving pages and API, a production profile, tests on Testcontainers | Accepted |

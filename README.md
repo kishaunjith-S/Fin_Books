@@ -18,9 +18,11 @@ The backend is a **modular monolith**: one deployable application, split into fe
 
 ```
 Fin_Books/
-├── backend/     Spring Boot API (com.finbooks)
-├── frontend/    React app (Vite)
-└── docs/        Architecture, database design, decisions and progress
+├── backend/            Spring Boot API (com.finbooks)
+├── frontend/           React app (Vite)
+├── docs/               Architecture, database design, decisions and progress
+├── Dockerfile          the production image: React app + API in one container
+└── docker-compose.yml  runs that image with its own PostgreSQL, to try it locally
 ```
 
 - [PROJECT_GUIDELINES.md](PROJECT_GUIDELINES.md): the rules this codebase follows
@@ -82,12 +84,28 @@ Expected response:
 {"status":"UP","application":"fin-books","timestamp":"..."}
 ```
 
-Run the tests:
+Run the tests. By default they start their own throwaway PostgreSQL in Docker (Testcontainers), so Docker Desktop must be running; nothing touches your development database:
 
 ```powershell
 cd backend
 .\mvnw.cmd test
 ```
+
+Without Docker, run them against the development database instead (they clean up after themselves):
+
+```powershell
+.\mvnw.cmd test -P dev-db
+```
+
+## Running the production image
+
+The same image a host runs: the React app and the API in one container (`Dockerfile`), with its own PostgreSQL (`docker-compose.yml`). Docker Desktop must be running. From the repository root:
+
+```powershell
+docker compose --env-file backend/.env up --build
+```
+
+Open http://localhost:8080. `--env-file` reads `DB_PASSWORD` and `JWT_SECRET` from your `backend\.env`; nothing secret is written in the compose file. `docker compose down -v` removes the image's database (your development database is not touched). Health checks: `/actuator/health/liveness` and `/actuator/health/readiness`.
 
 ## Running the frontend
 
@@ -105,14 +123,15 @@ Open http://localhost:5173. Start the backend first: the screens load their data
 
 ## Continuous integration
 
-Every push to `main` and every pull request runs [.github/workflows/ci.yml](.github/workflows/ci.yml) on GitHub Actions, in three parallel jobs:
+Every push to `main` and every pull request runs [.github/workflows/ci.yml](.github/workflows/ci.yml) on GitHub Actions, in three parallel jobs, then a fourth:
 
 - **No secrets committed:** fails if any `.env` file (other than `.env.example`) is tracked by git.
-- **Backend:** Java 21 with a throwaway PostgreSQL 18; Flyway builds the schema from V1, then `./mvnw test` runs every test.
+- **Backend:** Java 21; `./mvnw test` starts a throwaway PostgreSQL 18 with Testcontainers, Flyway builds the schema from V1, and every test runs.
 - **Frontend:** `npm ci`, then lint, tests and a production build.
+- **Docker image builds:** once the three pass, the production image is built (not published yet).
 
-The results show as ✓ or ✗ next to each commit on GitHub, and the badge above shows the latest run on `main`. There is no deployment step yet: that comes with Phase 10.
+The results show as ✓ or ✗ next to each commit on GitHub, and the badge above shows the latest run on `main`. There is no deployment step yet: that comes with Phase 10c.
 
 ## Status
 
-Phases 1–4 done: foundation, Spring Boot fundamentals, organization/customer/vendor APIs, and the React app (layout, customer and vendor screens, tests). Phase 5 (invoicing) done: items, the invoice API (drafts with GST, issue with consecutive numbers, void), GST rules (no GST without a GSTIN, GSTIN must match its state), the invoice screens (list, draft editor with live totals, issue, void) and PDF download (amount in words, Indian ₹ grouping). Phase 6 (payments and expenses) done: payments received (one payment split across invoices, balances and statuses kept in step, delete to undo) and expenses (categories, GST worked out by the backend, only GST-registered vendors charge it). Phase 7a (authentication) done: sign-up and login, short-lived JWT access tokens with rotating refresh tokens, and every API call limited to the logged-in user's organization. Phase 7b done: invitation links, roles (admin, accountant, viewer) checked on every request, a team page and an organization switcher. Phase 8 done: a dashboard (receivables, overdue, this month's figures, profit for the financial year, a 12-month chart) and reports (profit and loss, receivables aging, sales by customer and by item, GST summary) with CSV export. Phase 9 done: a double-entry ledger that invoices, payments and expenses post to automatically, manual journals (opening balances, owner's capital, loans), a chart of accounts you can add to, account ledgers, and a trial balance, profit and loss and balance sheet read from the ledger. Phase 10 (production) is next. Details in [docs/progress.md](docs/progress.md).
+Phases 1–4 done: foundation, Spring Boot fundamentals, organization/customer/vendor APIs, and the React app (layout, customer and vendor screens, tests). Phase 5 (invoicing) done: items, the invoice API (drafts with GST, issue with consecutive numbers, void), GST rules (no GST without a GSTIN, GSTIN must match its state), the invoice screens (list, draft editor with live totals, issue, void) and PDF download (amount in words, Indian ₹ grouping). Phase 6 (payments and expenses) done: payments received (one payment split across invoices, balances and statuses kept in step, delete to undo) and expenses (categories, GST worked out by the backend, only GST-registered vendors charge it). Phase 7a (authentication) done: sign-up and login, short-lived JWT access tokens with rotating refresh tokens, and every API call limited to the logged-in user's organization. Phase 7b done: invitation links, roles (admin, accountant, viewer) checked on every request, a team page and an organization switcher. Phase 8 done: a dashboard (receivables, overdue, this month's figures, profit for the financial year, a 12-month chart) and reports (profit and loss, receivables aging, sales by customer and by item, GST summary) with CSV export. Phase 9 done: a double-entry ledger that invoices, payments and expenses post to automatically, manual journals (opening balances, owner's capital, loans), a chart of accounts you can add to, account ledgers, and a trial balance, profit and loss and balance sheet read from the ledger. Phase 10a done: one Docker image serving the app and API, a production profile with health checks and JSON logs, and tests on their own PostgreSQL. Next: 10b (security hardening), then 10c (deployment). Details in [docs/progress.md](docs/progress.md).

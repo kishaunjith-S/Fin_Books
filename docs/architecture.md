@@ -35,7 +35,8 @@ backend/src/main/java/com/finbooks/
 │   ├── payment/               PaymentMode (payments received and expenses) ✅ built
 │   ├── response/              PageResponse (JSON shape of every paged list) ✅ built
 │   ├── crypto/                SecureTokens (random tokens and their hashes) ✅ built
-│   └── time/                  IndianDates (today in India, financial year) ✅ built
+│   ├── time/                  IndianDates (today in India, financial year) ✅ built
+│   └── web/                   FrontendConfig (serves the React build, page fallback), RequestIdFilter ✅ built
 ├── security/                  Spring Security config, JWT, /api/auth (sign-up, login, refresh, logout, me) ✅ built
 ├── organization/              tenants: GET/PUT /api/organization  ✅ built
 ├── user/                      users, organization memberships, roles ✅ built
@@ -177,3 +178,7 @@ Conventions:
 | Git | anywhere in the repo | `git ...` |
 
 PostgreSQL runs as a Windows service ([ADR 004](decisions/004-postgres-native-install.md)).
+
+## Production (Phase 10)
+
+One Docker image ([Dockerfile](../Dockerfile), [ADR 013](decisions/013-one-image-production-profile.md)) runs the jar with the React build inside `static/`; Spring Boot serves both the pages and `/api` on one port, so the browser talks to one address, as it does through Vite's proxy in development. The `prod` profile adds forwarded-header support, graceful shutdown, a small connection pool and JSON logs; the host checks `/actuator/health/liveness` and `/readiness`. Secrets come only from the host's environment variables.

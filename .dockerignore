@@ -1,0 +1,14 @@
+# What `docker build` never sends to the builder: secrets, local builds and dependencies
+# (they are rebuilt inside the image), and things the image does not need.
+**/.env
+**/.env.*
+!**/.env.example
+**/node_modules
+frontend/dist
+backend/target
+backend/src/main/resources/static
+.git
+.github
+.claude
+docs
+**/*.log

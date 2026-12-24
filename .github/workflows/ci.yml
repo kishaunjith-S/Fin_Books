@@ -33,27 +33,8 @@ jobs:
           fi
 
   backend:
-    name: Backend tests (Java 21 + PostgreSQL)
+    name: Backend tests (Java 21 + PostgreSQL in Testcontainers)
     runs-on: ubuntu-latest
-
-    # A throwaway PostgreSQL that exists only for this run, like the one on a laptop.
-    services:
-      postgres:
-        image: postgres:18
-        env:
-          POSTGRES_DB: fin_books
-          POSTGRES_USER: finbooks_app
-          # Not a secret: this database lives for a few minutes and is never reachable
-          # from outside the runner. Real passwords stay in the git-ignored backend/.env.
-          POSTGRES_PASSWORD: ci-only-throwaway
-        ports:
-          - 5432:5432
-        # Wait until PostgreSQL accepts connections before the steps start.
-        options: >-
-          --health-cmd "pg_isready -U finbooks_app -d fin_books"
-          --health-interval 5s
-          --health-timeout 5s
-          --health-retries 10
 
     defaults:
       run:
@@ -68,17 +49,9 @@ jobs:
           java-version: '21'
           cache: maven   # reuse downloaded dependencies between runs
 
-      # application.properties reads these instead of backend/.env (which CI does not have).
-      # Flyway builds the whole schema (V1, V2, ...) in the empty database on startup.
+      # Testcontainers starts a throwaway PostgreSQL in the runner's Docker (pom.xml, surefire
+      # settings); Flyway builds the whole schema in it. No database or secret is set up here.
       - name: Run tests
-        env:
-          DB_HOST: localhost
-          DB_PORT: '5432'
-          DB_NAME: fin_books
-          DB_USERNAME: finbooks_app
-          DB_PASSWORD: ci-only-throwaway
-          # Signs tokens only inside this throwaway test run; never used by a real server.
-          JWT_SECRET: ci-only-throwaway-jwt-secret-not-for-real-use-0123456789
         run: ./mvnw --batch-mode --no-transfer-progress test
 
       # When something fails, keep the detailed reports so they can be downloaded.
@@ -112,3 +85,21 @@ jobs:
       - run: npm run lint
       - run: npm test
       - run: npm run build
+
+  image:
+    name: Docker image builds
+    runs-on: ubuntu-latest
+    # Only build once the code it packages has passed its checks.
+    needs: [secrets, backend, frontend]
+    steps:
+      - uses: actions/checkout@v7
+      - uses: docker/setup-buildx-action@v4
+      # Builds the same image a host will run (Dockerfile at the root), without pushing it
+      # anywhere yet: publishing and deploying come in Phase 10c.
+      - uses: docker/build-push-action@v7
+        with:
+          context: .
+          push: false
+          tags: fin-books:ci
+          cache-from: type=gha
+          cache-to: type=gha,mode=max

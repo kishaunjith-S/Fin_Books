@@ -1,0 +1,41 @@
+# Runs the production image on a laptop, with its own PostgreSQL, to try it before deploying:
+#
+#   docker compose --env-file backend/.env up --build
+#
+# then open http://localhost:8080. --env-file reads DB_PASSWORD and JWT_SECRET from the
+# git-ignored backend/.env, so no secret is written here. Stop with Ctrl+C;
+# `docker compose down -v` also deletes this database (your development one is untouched).
+services:
+  db:
+    image: postgres:18-alpine
+    environment:
+      POSTGRES_DB: fin_books
+      POSTGRES_USER: finbooks_app
+      POSTGRES_PASSWORD: ${DB_PASSWORD:?set DB_PASSWORD in backend/.env}
+    volumes:
+      - db-data:/var/lib/postgresql
+    # No ports: only the app reaches this database, and it cannot clash with the
+    # PostgreSQL already on 5432.
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U finbooks_app -d fin_books"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  app:
+    build: .
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      DB_HOST: db
+      DB_PORT: "5432"
+      DB_NAME: fin_books
+      DB_USERNAME: finbooks_app
+      DB_PASSWORD: ${DB_PASSWORD}
+      JWT_SECRET: ${JWT_SECRET:?set JWT_SECRET in backend/.env}
+    ports:
+      - "${APP_PORT:-8080}:8080"
+
+volumes:
+  db-data:

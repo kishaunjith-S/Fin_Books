@@ -62,6 +62,9 @@ public class SecurityConfig {
      *   any other GET                       any member, VIEWER included
      *   /api/team/**, /api/organization     ADMIN (changes to the team and settings)
      *   any other /api/** change            ADMIN or ACCOUNTANT
+     *   /actuator/health/**                 anyone (the host's health checks; no details)
+     *   any other GET outside /api          anyone: the React app's files (FrontendConfig)
+     *   anything else                       refused
      *
      * A new endpoint is covered automatically, by the strictest line that matches it. The role
      * comes from the database on every request (MembershipCheck).
@@ -80,6 +83,10 @@ public class SecurityConfig {
                         .requestMatchers(HttpMethod.GET, "/api/**").authenticated()
                         .requestMatchers("/api/team/**", "/api/organization").hasRole("ADMIN")
                         .requestMatchers("/api/**").hasAnyRole("ADMIN", "ACCOUNTANT")
+                        .requestMatchers(HttpMethod.GET, "/actuator/health", "/actuator/health/**").permitAll()
+                        .requestMatchers("/actuator/**").denyAll()
+                        // Every /api URL was decided above, so this only reaches the app's pages and files.
+                        .requestMatchers(HttpMethod.GET, "/**").permitAll()
                         .anyRequest().denyAll())
                 // No server-side session: each request proves itself with its token.
                 .sessionManagement(session -> session.sessionCreationPolicy(SessionCreationPolicy.STATELESS))

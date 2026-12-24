@@ -20,7 +20,9 @@ Last updated: 2026-12-23
 | Done in Phase 8 | Dashboard (receivables, overdue, this month's sales, money received and expenses, profit for the financial year, 12-month chart, most overdue invoices, recent payments); reports page with profit and loss, receivables aging, sales by customer, sales by item and GST summary, each with a period picker and CSV export |
 | Phase 9 | **Double-entry ledger, done** |
 | Done in Phase 9 | 9a: chart of accounts and journal entries (V14) with database guards, automatic posting from invoices, payments and expenses, reversals, existing records posted by the migration, chart of accounts and account ledger screens, trial balance. 9b: manual journals and their reversal, accounts people add (edit, deactivate), profit and loss and balance sheet from the ledger |
-| Exact next step | To be confirmed: start Phase 10 (production) |
+| Phase 10 | **Production readiness, in progress** |
+| Done in Phase 10 | 10a: one Docker image (React app + API), `prod` profile, Actuator health checks, JSON logs with request ids, docker compose, tests on Testcontainers, CI builds the image |
+| Exact next step | Phase 10b: login rate limiting, security headers, audit log, clean-up job. Before 10c: install WSL so Docker Desktop runs locally |
 
 ## Roadmap
 
@@ -35,7 +37,7 @@ Last updated: 2026-12-23
 | 7 | Authentication and security (JWT, roles, organization isolation) | ✅ Complete |
 | 8 | Dashboard and reports | ✅ Complete |
 | 9 | Advanced accounting (double entry, ledger, trial balance) | ✅ Done |
-| 10 | Production readiness (Docker, deployment, performance) | Not started |
+| 10 | Production readiness (Docker, deployment, performance) | 🔄 10a done; 10b next, then 10c (public demo: container host + managed PostgreSQL) and 10d |
 
 ## Phase 1: completed tasks
 
@@ -111,7 +113,13 @@ Last updated: 2026-12-23
 | Task | Verified by | Commit |
 |---|---|---|
 | 9a, ledger core ([ADR 011](decisions/011-double-entry-ledger.md)): V14 `accounts`, `journal_entries`, `journal_lines` with composite organization foreign keys, a deferred balance trigger, no updates or deletes (`purge_organization_ledger` only), and the existing records posted in SQL. `ledger` module: `LedgerService` posts inside the caller's transaction (invoice issue/void, payment record/delete, expense create/edit/delete; reversals dated like the entry they reverse; edits that change no figure post nothing); sign-up and new categories get their accounts; `GET /api/accounts`, `GET /api/accounts/{id}/ledger`, `GET /api/reports/trial-balance`; `common/time/IndianDates` shared with the reports. Frontend: Chart of accounts page, account ledger page (opening balance, running balance, links to the record, reversed marked), trial balance report with an "as of" date | `LedgerFlowTest` 8 (exact lines of every posting rule, reversals, the expense edit rules, category accounts, a mix of events after which the trial balance balances, receivable = unpaid invoices and the ledger's profit = Phase 8's, running balances, and the database refusing an unbalanced, changed, deleted or cross-organization line); skipping the void reversal, posting GST to Sales, sending cash to Bank, reposting every edit and not swapping a reversal were each checked to fail; V14 on the development database: Demo Company's receivable ₹1,30,095, sales ₹1,10,250 and GST match Phase 8; frontend: accounts and ledger pages 2, trial balance 1; live: a sign-up got its 20 accounts, an interstate invoice, a UPI payment and a cash expense gave a balanced trial balance (₹14,800 each side); browser: chart of accounts, receivable ledger, trial balance (throwaway account, deleted after) | `f64204d` |
-| 9b ([ADR 012](decisions/012-manual-journals-and-ledger-reports.md)): V15 (`MANUAL_REVERSED`, app accounts always active). `POST/GET /api/journals`, `GET /api/journals/{id}` (any entry), `POST /api/journals/{id}/reverse` (same date, once, manual only); every line a debit or a credit, balanced, active accounts of the organization, never Accounts receivable. `POST /api/accounts`, `PUT /api/accounts/{id}` (code and name; type fixed), activate/deactivate; the app's own accounts refused. Profit and loss now from the ledger (income and expense accounts, manual journals included) and the dashboard's year profit with it; balance sheet as of a date with profit to date in equity. Frontend: manual journals list, new journal form (live totals and difference, posts only when balanced), journal page with reverse, add/edit/deactivate on the chart of accounts, balance sheet report, profit and loss by account | `JournalFlowTest` 7 (lines posted as written, every wrong journal refused with nothing posted, reversal dated like the original and only once, invoice entries not reversed here, another organization's entries not found, added accounts edited/deactivated with the balance kept, the app's own accounts refused by the service and by V15, profit and loss and balance sheet to the paisa with assets = liabilities + equity, the dashboard's profit the same); `LedgerControllerTest` 3 (bad bodies 400 before the service); skipping the balance check, allowing Accounts receivable, allowing an inactive account, reversing twice, leaving profit out of equity, ignoring the period's start and letting app accounts be edited were each checked to fail; frontend: journal form and page 4, chart of accounts add/deactivate 1, balance sheet 1; live: a throwaway sign-up added a Bank loan account (a duplicate code gave 409), posted opening balances (₹55,000) and a loan, an unbalanced journal and one using Accounts receivable gave 400, the loan was reversed (a second reversal gave 409), editing Cash gave 400, and the balance sheet balanced at ₹55,000; browser: journal list, new journal form (difference shown, posted once balanced), reverse, chart of accounts with Edit/Deactivate only on the added account, balance sheet (throwaway account, deleted after) | (this commit) |
+| 9b ([ADR 012](decisions/012-manual-journals-and-ledger-reports.md)): V15 (`MANUAL_REVERSED`, app accounts always active). `POST/GET /api/journals`, `GET /api/journals/{id}` (any entry), `POST /api/journals/{id}/reverse` (same date, once, manual only); every line a debit or a credit, balanced, active accounts of the organization, never Accounts receivable. `POST /api/accounts`, `PUT /api/accounts/{id}` (code and name; type fixed), activate/deactivate; the app's own accounts refused. Profit and loss now from the ledger (income and expense accounts, manual journals included) and the dashboard's year profit with it; balance sheet as of a date with profit to date in equity. Frontend: manual journals list, new journal form (live totals and difference, posts only when balanced), journal page with reverse, add/edit/deactivate on the chart of accounts, balance sheet report, profit and loss by account | `JournalFlowTest` 7 (lines posted as written, every wrong journal refused with nothing posted, reversal dated like the original and only once, invoice entries not reversed here, another organization's entries not found, added accounts edited/deactivated with the balance kept, the app's own accounts refused by the service and by V15, profit and loss and balance sheet to the paisa with assets = liabilities + equity, the dashboard's profit the same); `LedgerControllerTest` 3 (bad bodies 400 before the service); skipping the balance check, allowing Accounts receivable, allowing an inactive account, reversing twice, leaving profit out of equity, ignoring the period's start and letting app accounts be edited were each checked to fail; frontend: journal form and page 4, chart of accounts add/deactivate 1, balance sheet 1; live: a throwaway sign-up added a Bank loan account (a duplicate code gave 409), posted opening balances (₹55,000) and a loan, an unbalanced journal and one using Accounts receivable gave 400, the loan was reversed (a second reversal gave 409), editing Cash gave 400, and the balance sheet balanced at ₹55,000; browser: journal list, new journal form (difference shown, posted once balanced), reverse, chart of accounts with Edit/Deactivate only on the added account, balance sheet (throwaway account, deleted after) | `c43507f` |
+
+## Phase 10: completed tasks
+
+| Task | Verified by | Commit |
+|---|---|---|
+| 10a ([ADR 013](decisions/013-one-image-production-profile.md)): root `Dockerfile` (Node build → Maven jar with the React files in `static/` → Java 21 runtime, non-root), `.dockerignore`, `docker-compose.yml` (app + PostgreSQL, secrets from `backend/.env`); `FrontendConfig` (page fallback to `index.html`, year-long cache for hashed assets, `no-cache` for `index.html`); security rules for health and the app's files; `application-prod.properties` (forwarded headers, graceful shutdown, small pool, ECS JSON logs); `PORT`, `DB_URL`, gzip and Actuator liveness/readiness in `application.properties`; `RequestIdFilter`; tests on Testcontainers by default (`-P dev-db` without Docker); CI drops its database service and builds the image | Backend 295/295 on the development database (`-P dev-db`), including `RequestIdFilterTest` 2 (id in logs and header, cleared after, a proxy's safe id kept, a log-injection header replaced); the production jar with the React build inside, run with `prod`: `/`, `/invoices/12` and `/journals/new` serve the app, a missing asset and unknown `/api` paths are not the app, assets cached a year and `index.html` `no-cache`, `/actuator/health` and readiness UP, `/actuator/env` refused, `X-Request-Id` returned and a proxy's kept, JSON log lines; browser: sign-up on the same origin, then a full page reload stays logged in through the refresh cookie (throwaway account, deleted after). The image build and Testcontainers run in CI (Docker does not start on this PC yet) | (this commit) |
 
 ## Dependencies introduced
 
@@ -126,6 +134,9 @@ Last updated: 2026-12-23
 | backend | openpdf 3.0.8 (LGPL 2.1 / MPL 2.0) | invoice PDFs; 3.0.x is the newest line for Java 21 (4.x needs Java 25) |
 | backend | spring-boot-starter-security, spring-boot-starter-oauth2-resource-server (Spring Security 7.2, Nimbus JOSE + JWT 10.9) | logins, JWT signing and checking, bcrypt |
 | backend | spring-boot-starter-security-test (test) | security test support |
+| backend | spring-boot-starter-actuator | health checks for the host (only `health` exposed) |
+| backend | testcontainers-postgresql 2.0.5 (test, version from Spring Boot) | a throwaway PostgreSQL in Docker for the tests |
+| build | node:24-alpine, eclipse-temurin:21-jdk / 21-jre (Docker images) | build stages and the runtime image |
 | backend | Noto Sans font files (SIL Open Font License, `resources/fonts/OFL.txt`) | embedded in PDFs so ₹ can be drawn |
 | frontend | react, react-dom | UI library |
 | frontend | vite, @vitejs/plugin-react | dev server and build |
@@ -140,7 +151,6 @@ Last updated: 2026-12-23
 
 | Issue | Plan |
 |---|---|
-| `FinBooksApplicationTests` and the customer, vendor, item and invoice repository tests use the development database (PostgreSQL must be running; migrations are applied to `fin_books`). Repository tests roll back their rows, but identity ids they used are not reused | Separate `fin_books_test` database or Testcontainers |
 | Deleting an item, customer or vendor used on invoices, payments or expenses returns the generic 409 "This change conflicts with existing data." | Give a specific message when invoices exist |
 | The invoice pickers list only the first 100 active customers and items | Searchable picker that asks the backend as you type |
 | The organization has no address, logo or bank details, so invoices show only its name, GSTIN and state | Add them to the organization profile, then copy them onto invoices like the name |
@@ -167,7 +177,8 @@ Last updated: 2026-12-23
 | No rate limit on login beyond the per-account lockout (one IP can try many emails) | Rate limiting in Phase 10 |
 | Mockito "self-attaching" warning when running tests | Configure Mockito as a Java agent when Mockito tests are added |
 | Customer pages have no tests of their own | They use the same hooks and components as the vendor pages, which are tested; add customer-specific tests if their behaviour diverges |
-| No CORS configuration (dev proxy only) | Needed only if frontend and backend are deployed on different domains |
+| No CORS configuration | Not needed: the image serves pages and API from one address ([ADR 013](decisions/013-one-image-production-profile.md)) |
+| Docker Desktop does not start on the development PC (WSL is not installed), so the image and Testcontainers were checked only in CI | Install WSL (`wsl --install`, admin, restart) |
 | `.env` is found relative to the start folder, so the backend must start from `backend/` | Accepted; documented in the README |
 
 ## Testing status
@@ -197,5 +208,6 @@ GitHub Actions ([.github/workflows/ci.yml](../.github/workflows/ci.yml)) runs th
 | Backend | `LedgerFlowTest` (real services and commits, own organization, purged after) | ✅ 8/8 passing |
 | Backend | `JournalFlowTest` (manual journals, added accounts, profit and loss, balance sheet; real commits, purged after) | ✅ 7/7 passing |
 | Backend | `LedgerControllerTest` (request validation) | ✅ 3/3 passing |
-| **Backend total** | | **✅ 293/293** |
+| Backend | `RequestIdFilterTest` | ✅ 2/2 passing |
+| **Backend total** | | **✅ 295/295** |
 | Frontend | validation, Pagination, vendor list/form, item form logic, item list/form, invoice form logic, invoice list, invoice editor and view, PDF download, payment form logic, record payment, payment view, expense form logic, expense form, expense categories, API client token refresh, sign-up form logic, login and route guard, auth provider, team page, invite page, role visibility, organization switcher, report periods, CSV, dashboard, reports page, chart of accounts, account ledger, manual journals (`npm test`) | ✅ 127/127 passing |

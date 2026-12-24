@@ -24,3 +24,6 @@ desktop.ini
 # --- Logs ---
 *.log
 logs/
+
+# --- The React build copied into the jar by the Dockerfile (never committed) ---
+backend/src/main/resources/static/
