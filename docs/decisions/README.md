@@ -20,3 +20,4 @@ One short file per significant decision: the context, what we chose, and what it
 | [014](014-rate-limits-headers-audit-log.md) | Per-address rate limits, CSP and HSTS, an append-only audit log, nightly clean-up | Accepted |
 | [015](015-free-deployment-render-neon.md) | Free deployment on Render and Neon, fast starts on 0.1 CPU (CDS) | Accepted |
 | [016](016-themes-and-design-system.md) | Themes (light/dark, accent, density, sidebar) as CSS variables; shared button, input and card classes | Accepted |
+| [017](017-performance-ledger-paging-indexes-smaller-image.md) | Performance at 10k invoices: paged ledger, organization-scoped ledger queries (V17), lazy pages, a 547 MB Alpine image, k6 | Accepted |

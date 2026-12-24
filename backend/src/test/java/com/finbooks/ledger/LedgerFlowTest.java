@@ -18,6 +18,7 @@ import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.support.TransactionTemplate;
 
+import com.finbooks.common.exception.BadRequestException;
 import com.finbooks.common.payment.PaymentMode;
 import com.finbooks.customer.Customer;
 import com.finbooks.customer.CustomerRepository;
@@ -256,7 +257,7 @@ class LedgerFlowTest {
         Long receivable = jdbc.queryForObject("SELECT id FROM accounts WHERE organization_id = ? AND system_key = "
                 + "'RECEIVABLE'", Long.class, orgId);
 
-        var ledger = ledgerReadService.accountLedger(receivable, DEC_5, DEC_5);
+        var ledger = ledgerReadService.accountLedger(receivable, DEC_5, DEC_5, 0, 100);
         assertThat(ledger.openingBalance()).isEqualByComparingTo("1180.00");
         assertThat(ledger.lines()).singleElement().satisfies(line -> {
             assertThat(line.credit()).isEqualByComparingTo("400.00");
@@ -264,6 +265,40 @@ class LedgerFlowTest {
             assertThat(line.kind()).isEqualTo(EntryKind.PAYMENT_RECEIVED);
         });
         assertThat(ledger.closingBalance()).isEqualByComparingTo("780.00");
+    }
+
+    @Test
+    void accountLedgerPagesKeepTheRunningBalanceAndThePeriodTotals() {
+        Long invoiceId = issuedInvoice();                   // 1 Dec: owes 1180
+        payment(invoiceId, "100.00", PaymentMode.UPI);       // 5 Dec: 1080
+        payment(invoiceId, "200.00", PaymentMode.UPI);       // 5 Dec: 880
+        payment(invoiceId, "300.00", PaymentMode.UPI);       // 5 Dec: 580
+        Long receivable = jdbc.queryForObject("SELECT id FROM accounts WHERE organization_id = ? AND system_key = "
+                + "'RECEIVABLE'", Long.class, orgId);
+
+        var first = ledgerReadService.accountLedger(receivable, DEC_1, DEC_5, 0, 2);
+        assertThat(first.totalLines()).isEqualTo(4);
+        assertThat(first.totalPages()).isEqualTo(2);
+        assertThat(first.pageOpeningBalance()).isEqualByComparingTo("0.00");
+        assertThat(first.lines()).extracting(line -> line.balance().toPlainString()).containsExactly("1180.00", "1080.00");
+
+        var second = ledgerReadService.accountLedger(receivable, DEC_1, DEC_5, 1, 2);
+        assertThat(second.pageOpeningBalance()).isEqualByComparingTo("1080.00");   // brought forward
+        assertThat(second.lines()).extracting(line -> line.balance().toPlainString()).containsExactly("880.00", "580.00");
+        // The period's figures are the same on every page, not just the page's own lines.
+        assertThat(second.openingBalance()).isEqualByComparingTo("0.00");
+        assertThat(second.closingBalance()).isEqualByComparingTo("580.00");
+        assertThat(second.account().debits()).isEqualByComparingTo("1180.00");
+        assertThat(second.account().credits()).isEqualByComparingTo("600.00");
+
+        var past = ledgerReadService.accountLedger(receivable, DEC_1, DEC_5, 5, 2);
+        assertThat(past.lines()).isEmpty();
+        assertThat(past.pageOpeningBalance()).isEqualByComparingTo("580.00");
+
+        assertThatThrownBy(() -> ledgerReadService.accountLedger(receivable, DEC_1, DEC_5, 0, 501))
+                .isInstanceOf(BadRequestException.class);
+        assertThatThrownBy(() -> ledgerReadService.accountLedger(receivable, DEC_1, DEC_5, -1, 10))
+                .isInstanceOf(BadRequestException.class);
     }
 
     @Test

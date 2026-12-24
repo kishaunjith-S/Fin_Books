@@ -3,6 +3,7 @@ import { Link, useParams, useSearchParams } from 'react-router'
 import { errorMessage } from '../../api/errors'
 import { getAccountLedger } from '../../api/ledger'
 import Alert from '../../components/Alert'
+import Pagination from '../../components/list/Pagination'
 import { sourceLink } from '../../constants/accountTypes'
 import { formatDate } from '../../utils/dates'
 import { formatRupees } from '../../utils/money'
@@ -17,32 +18,37 @@ export default function AccountLedgerPage() {
   const thisYear = presets.find((p) => p.key === 'this-fy')
   const from = searchParams.get('from') ?? thisYear.from
   const to = searchParams.get('to') ?? thisYear.to
+  const page = Math.max(0, Number(searchParams.get('page')) || 0)
 
-  const requestKey = `${id}|${from}|${to}`
+  const requestKey = `${id}|${from}|${to}|${page}`
   const [result, setResult] = useState({ key: null, data: null, error: null })
 
   useEffect(() => {
     let cancelled = false
-    getAccountLedger(id, { from, to })
+    getAccountLedger(id, { from, to, page })
       .then((data) => !cancelled && setResult({ key: requestKey, data, error: null }))
       .catch((err) => !cancelled && setResult({ key: requestKey, data: null, error: errorMessage(err) }))
     return () => { cancelled = true }
-  }, [id, from, to, requestKey])
+  }, [id, from, to, page, requestKey])
 
   const loading = result.key !== requestKey
   const data = loading ? null : result.data
+  // The closing balance is shown only after the period's last line; earlier pages carry forward.
+  const isLastPage = data ? data.page + 1 >= data.totalPages : false
   const presetKey = presets.find((p) => p.from === from && p.to === to)?.key ?? 'custom'
 
   function choose(changes) {
     const next = new URLSearchParams(searchParams)
     Object.entries(changes).forEach(([name, value]) => next.set(name, value))
+    // A new period starts again on its first page; only a page change keeps the page.
+    if (!('page' in changes)) next.delete('page')
     setSearchParams(next)
   }
 
   return (
     <div>
       <Link to="/accounts" className="link text-sm">← Chart of accounts</Link>
-      <h1 className="mt-2 text-2xl font-semibold">
+      <h1 className="mt-2 text-2xl font-semibold tracking-tight text-slate-900">
         {data ? `${data.account.code} ${data.account.name}` : 'Account'}
       </h1>
 
@@ -87,9 +93,9 @@ export default function AccountLedgerPage() {
             </thead>
             <tbody className="divide-y divide-slate-100">
               <tr className="text-slate-600">
-                <td className="whitespace-nowrap px-4 py-2">{formatDate(data.from)}</td>
-                <td className="px-4 py-2" colSpan={3}>Opening balance</td>
-                <td className="whitespace-nowrap px-4 py-2 text-right tabular-nums">{formatRupees(data.openingBalance)}</td>
+                <td className="whitespace-nowrap px-4 py-2">{data.page === 0 && formatDate(data.from)}</td>
+                <td className="px-4 py-2" colSpan={3}>{data.page === 0 ? 'Opening balance' : 'Brought forward'}</td>
+                <td className="whitespace-nowrap px-4 py-2 text-right tabular-nums">{formatRupees(data.pageOpeningBalance)}</td>
               </tr>
               {data.lines.map((line, index) => {
                 const link = sourceLink(line)
@@ -113,15 +119,28 @@ export default function AccountLedgerPage() {
               })}
             </tbody>
             <tfoot className="border-t-2 border-slate-200 font-semibold">
-              <tr>
-                <td className="whitespace-nowrap px-4 py-2">{formatDate(data.to)}</td>
-                <td className="px-4 py-2" colSpan={3}>Closing balance</td>
-                <td className="whitespace-nowrap px-4 py-2 text-right tabular-nums">{formatRupees(data.closingBalance)}</td>
-              </tr>
+              {isLastPage ? (
+                <tr>
+                  <td className="whitespace-nowrap px-4 py-2">{formatDate(data.to)}</td>
+                  <td className="px-4 py-2" colSpan={3}>Closing balance</td>
+                  <td className="whitespace-nowrap px-4 py-2 text-right tabular-nums">{formatRupees(data.closingBalance)}</td>
+                </tr>
+              ) : (
+                <tr className="text-slate-600">
+                  <td className="px-4 py-2" />
+                  <td className="px-4 py-2" colSpan={3}>Carried forward</td>
+                  <td className="whitespace-nowrap px-4 py-2 text-right tabular-nums">{formatRupees(data.lines.at(-1)?.balance)}</td>
+                </tr>
+              )}
             </tfoot>
           </table>
-          {data.lines.length === 0 && <p className="px-4 py-4 text-sm text-slate-500">No entries in this period.</p>}
+          {data.totalLines === 0 && <p className="px-4 py-4 text-sm text-slate-500">No entries in this period.</p>}
         </div>
+      )}
+      {data && data.totalPages > 1 && (
+        <Pagination
+          data={{ page: data.page, size: data.size, totalElements: data.totalLines, totalPages: data.totalPages, content: data.lines }}
+          onPageChange={(next) => choose({ page: String(next) })} />
       )}
     </div>
   )

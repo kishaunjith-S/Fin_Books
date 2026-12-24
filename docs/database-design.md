@@ -350,7 +350,7 @@ Indexes: (organization_id, entry_date) for reports; (organization_id, kind, sour
 | account_id | BIGINT | composite FK (account_id, organization_id) to accounts: a line cannot use another organization's account |
 | debit, credit | NUMERIC(15,2) | exactly one of them above zero, the other zero |
 
-Index: account_id (account ledgers and balances).
+Indexes: account_id; (organization_id, account_id) INCLUDE (journal_entry_id, debit, credit) since V17, so an organization's balances read only its own lines, from the index alone.
 
 **Guards (triggers):**
 - `tr_journal_entries_balance`, `tr_journal_lines_balance`: deferred constraint triggers; at commit, every entry needs at least two lines and equal debits and credits.
@@ -385,6 +385,10 @@ One row per change that matters (ADR 014), written by the app in the same transa
 Trigger `trg_audit_events_append_only` refuses every `UPDATE`. Index `ix_audit_events_organization_created` on (organization_id, created_at DESC, id DESC) for the activity page.
 
 Invitations are deleted by `NightlyCleanup` 30 days after they expired.
+
+### Ledger index by organization (V17)
+
+[ADR 017](decisions/017-performance-ledger-paging-indexes-smaller-image.md). `ix_journal_lines_organization_account (organization_id, account_id) INCLUDE (journal_entry_id, debit, credit)`. Measured at 56,740 lines: a small organization's balances went from a sequential scan of every organization's lines (28 ms) to an index-only scan of its own 281 (2.6 ms). No table changes.
 
 ## 5. Planned tables by phase
 

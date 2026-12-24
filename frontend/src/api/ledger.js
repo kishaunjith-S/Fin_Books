@@ -6,9 +6,9 @@ export async function listAccounts() {
   return response.data
 }
 
-/** GET /api/accounts/{id}/ledger: the account's lines in a period, with running balances. */
-export async function getAccountLedger(id, { from, to }) {
-  const response = await apiClient.get(`/accounts/${id}/ledger`, { params: { from, to } })
+/** GET /api/accounts/{id}/ledger: one page of the account's lines in a period, with running balances. */
+export async function getAccountLedger(id, { from, to, page = 0, size = 100 }) {
+  const response = await apiClient.get(`/accounts/${id}/ledger`, { params: { from, to, page, size } })
   return response.data
 }
 

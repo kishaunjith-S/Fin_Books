@@ -27,33 +27,39 @@ COPY backend/src src
 COPY --from=frontend /app/frontend/dist src/main/resources/static
 # The tests run in CI before an image is built; here they would need Docker inside Docker.
 RUN ./mvnw -B -q package -DskipTests && cp target/backend-*.jar app.jar
+# Unpack the jar here, not in the final stage: a file copied into a layer and deleted in the
+# next one still takes space in the image (66 MB here). The JVM reads classes from plain files
+# faster than from a jar inside a jar (ADR 015).
+RUN java -Djarmode=tools -jar app.jar extract --destination extracted
 
-# --- 3. The image that runs: a Java runtime and the jar, nothing else ---
-FROM eclipse-temurin:21-jre
+# --- 3. The image that runs: a Java runtime and the app, nothing else ---
+# Alpine, not Ubuntu: the same Eclipse Temurin 21 runtime in about a third of the space
+# (ADR 017). The invoice PDFs embed their own fonts, so no system font packages are needed.
+FROM eclipse-temurin:21-jre-alpine
 # Never run as root: if the app were broken into, the attacker gets a user who owns nothing.
-RUN useradd --system --uid 10001 --no-create-home finbooks
+RUN adduser -S -D -H -u 10001 finbooks
 WORKDIR /app
-COPY --from=backend /app/backend/app.jar app.jar
+# Owned by the app's user as they are copied: a "chown -R" afterwards would store every file
+# a second time in a new layer.
+COPY --from=backend --chown=finbooks /app/backend/extracted extracted
+USER finbooks
 
-# Faster starts on a small machine (ADR 015). Two steps, both from Spring Boot's own docs:
-# 1. Unpack the jar: the JVM reads classes from plain files faster than from a jar inside a jar.
-# 2. Class Data Sharing: one practice start saves the classes it loaded into app.jsa, and every
-#    real start maps that file instead of loading and checking each class again.
+# Class Data Sharing for faster starts on a small machine (ADR 015): one practice start saves
+# the classes it loaded into app.jsa, and every real start maps that file instead of loading
+# and checking each class again. It must be made by the same Java runtime that runs the app,
+# so it is made here, in the final stage.
 #    The practice start has no database, so it skips everything that would connect to one:
 #    Flyway, Hibernate reading the database's details (it is told the dialect instead) and
 #    Hibernate's schema check (real starts still run it).
 #    spring.context.exit=onRefresh stops it as soon as the application context is ready.
-RUN java -Djarmode=tools -jar app.jar extract --destination extracted && rm app.jar \
- && java -XX:ArchiveClassesAtExit=extracted/app.jsa \
+RUN java -XX:ArchiveClassesAtExit=extracted/app.jsa \
       -Dspring.context.exit=onRefresh \
       -Dspring.flyway.enabled=false \
       -Dspring.jpa.properties.hibernate.boot.allow_jdbc_metadata_access=false \
       -Dspring.jpa.database-platform=org.hibernate.dialect.PostgreSQLDialect \
       -Dspring.jpa.hibernate.ddl-auto=none \
       -Dfinbooks.jwt.secret=dHJhaW5pbmctcnVuLW9ubHktbm90LWEtcmVhbC1rZXktMDEyMzQ1Njc4OQ== \
-      -jar extracted/app.jar \
- && chown -R finbooks extracted
-USER finbooks
+      -jar extracted/app.jar
 ENV SPRING_PROFILES_ACTIVE=prod \
     JAVA_TOOL_OPTIONS="-XX:MaxRAMPercentage=75 -XX:+ExitOnOutOfMemoryError"
 EXPOSE 8080

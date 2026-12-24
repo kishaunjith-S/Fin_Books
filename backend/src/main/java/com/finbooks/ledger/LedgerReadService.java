@@ -58,26 +58,45 @@ public class LedgerReadService {
         return new AccountsResponse(date, balances(date));
     }
 
-    /** One account's lines in a period, with the balance before, after each line, and at the end. */
+    /** Largest page of ledger lines one request may ask for. */
+    static final int MAX_LEDGER_PAGE_SIZE = 500;
+
+    /**
+     * One page of an account's lines in a period, with the balance before the period, after each
+     * line, and at the end. The period totals come from one sum, so they are the same on every page.
+     */
     @Transactional(readOnly = true)
-    public AccountLedgerResponse accountLedger(Long accountId, LocalDate from, LocalDate to) {
+    public AccountLedgerResponse accountLedger(Long accountId, LocalDate from, LocalDate to, int page, int size) {
         checkPeriod(from, to);
+        if (page < 0 || size < 1 || size > MAX_LEDGER_PAGE_SIZE) {
+            throw new BadRequestException("page must be 0 or more and size between 1 and " + MAX_LEDGER_PAGE_SIZE);
+        }
         Long org = organizationId();
         Account account = accountRepository.findByIdAndOrganizationId(accountId, org)
                 .orElseThrow(() -> new ResourceNotFoundException("Account", accountId));
+        AccountType type = account.getType();
 
         Totals before = ledgerQueries.totalsBefore(org, accountId, from);
-        BigDecimal opening = normalBalance(account.getType(), before.debits(), before.credits());
-        BigDecimal running = opening;
+        BigDecimal opening = normalBalance(type, before.debits(), before.credits());
+        LedgerQueries.PeriodTotals period = ledgerQueries.periodTotals(org, accountId, from, to);
+        BigDecimal closing = opening.add(normalBalance(type, period.debits(), period.credits()));
+
         List<LedgerLine> lines = new ArrayList<>();
-        for (LedgerLine line : ledgerQueries.lines(org, accountId, from, to)) {
-            running = running.add(normalBalance(account.getType(), line.debit(), line.credit()));
+        for (LedgerQueries.LineWithTotals row : ledgerQueries.linesPage(org, accountId, from, to, size,
+                (long) page * size)) {
+            LedgerLine line = row.line();
+            BigDecimal balance = opening.add(normalBalance(type, row.debitsToHere(), row.creditsToHere()));
             lines.add(new LedgerLine(line.entryId(), line.date(), line.kind(), line.sourceId(), line.description(),
-                    line.reversed(), line.debit(), line.credit(), running));
+                    line.reversed(), line.debit(), line.credit(), money(balance)));
         }
-        AccountBalance summary = balanceOf(account, sum(lines, LedgerLine::debit), sum(lines, LedgerLine::credit),
-                running.subtract(opening));
-        return new AccountLedgerResponse(summary, from, to, money(opening), lines, money(running));
+        BigDecimal pageOpening = lines.isEmpty()
+                ? (page == 0 ? opening : closing)
+                : lines.get(0).balance().subtract(normalBalance(type, lines.get(0).debit(), lines.get(0).credit()));
+        int totalPages = (int) ((period.lines() + size - 1) / size);
+
+        AccountBalance summary = balanceOf(account, period.debits(), period.credits(), closing.subtract(opening));
+        return new AccountLedgerResponse(summary, from, to, money(opening), money(pageOpening), lines, money(closing),
+                page, size, period.lines(), totalPages);
     }
 
     /**

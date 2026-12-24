@@ -82,8 +82,9 @@ public class LedgerController {
 
     @GetMapping("/accounts/{id}/ledger")
     public AccountLedgerResponse accountLedger(@PathVariable Long id, @RequestParam LocalDate from,
-            @RequestParam LocalDate to) {
-        return ledgerReadService.accountLedger(id, from, to);
+            @RequestParam LocalDate to, @RequestParam(defaultValue = "0") int page,
+            @RequestParam(defaultValue = "100") int size) {
+        return ledgerReadService.accountLedger(id, from, to, page, size);
     }
 
     // --- journals ---

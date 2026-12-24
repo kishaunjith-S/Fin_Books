@@ -27,8 +27,14 @@ public final class LedgerModels {
             boolean reversed, BigDecimal debit, BigDecimal credit, BigDecimal balance) {
     }
 
+    /**
+     * One page of an account's ledger. openingBalance and closingBalance are the whole period's;
+     * pageOpeningBalance is the balance brought forward to the page's first line (equal to
+     * openingBalance on the first page). The lines' balances run across pages.
+     */
     public record AccountLedgerResponse(AccountBalance account, LocalDate from, LocalDate to,
-            BigDecimal openingBalance, List<LedgerLine> lines, BigDecimal closingBalance) {
+            BigDecimal openingBalance, BigDecimal pageOpeningBalance, List<LedgerLine> lines,
+            BigDecimal closingBalance, int page, int size, long totalLines, int totalPages) {
     }
 
     /** One trial balance row: the account's net balance in the debit or the credit column. */
