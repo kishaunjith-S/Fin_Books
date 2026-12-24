@@ -14,7 +14,7 @@ export default function InvoiceTotals({ invoice, stale = false }) {
   ]
 
   return (
-    <dl aria-label="Totals" aria-busy={stale} className={`w-72 space-y-1 text-sm ${stale ? 'opacity-50' : ''}`}>
+    <dl aria-label="Totals" aria-busy={stale} className={`w-full space-y-1 text-sm sm:w-72 ${stale ? 'opacity-50' : ''}`}>
       {rows.map(([label, amount]) => (
         <div key={label} className="flex justify-between">
           <dt className="text-slate-600">{label}</dt>

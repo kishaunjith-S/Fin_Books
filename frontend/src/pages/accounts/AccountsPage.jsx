@@ -112,14 +112,14 @@ export default function AccountsPage() {
         return (
           <section key={type.value} className="mt-6">
             <h2 className="font-medium">{type.label}</h2>
-            <div className="card mt-2 overflow-hidden">
+            <div className="card mt-2 overflow-x-auto">
               <table className="min-w-full text-sm">
                 <thead className="bg-slate-50 text-slate-600">
                   <tr>
-                    <th scope="col" className="w-28 px-4 py-2 text-left font-medium">Code</th>
+                    <th scope="col" className="w-28 px-4 py-2 text-left font-medium max-md:hidden">Code</th>
                     <th scope="col" className="px-4 py-2 text-left font-medium">Account</th>
                     <th scope="col" className="px-4 py-2 text-right font-medium">Balance</th>
-                    {canEdit && <th scope="col" className="w-48 px-4 py-2"><span className="sr-only">Actions</span></th>}
+                    {canEdit && <th scope="col" className="px-4 py-2 md:w-48"><span className="sr-only">Actions</span></th>}
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-100">
@@ -138,7 +138,7 @@ export default function AccountsPage() {
                     </tr>
                   ) : (
                     <tr key={account.id}>
-                      <td className="px-4 py-2 tabular-nums text-slate-500">{account.code}</td>
+                      <td className="px-4 py-2 tabular-nums text-slate-500 max-md:hidden">{account.code}</td>
                       <td className="px-4 py-2">
                         <Link to={`/accounts/${account.id}`}
                           className={`hover:underline ${account.active ? 'text-link' : 'text-slate-400'}`}>
@@ -152,9 +152,9 @@ export default function AccountsPage() {
                         {formatRupees(account.balance)}
                       </td>
                       {canEdit && (
-                        <td className="whitespace-nowrap px-4 py-2 text-right">
+                        <td className="px-4 py-2 text-right md:whitespace-nowrap">
                           {!isAppAccount(account) && (
-                            <span className="inline-flex gap-2">
+                            <span className="inline-flex flex-wrap justify-end gap-2">
                               <button type="button" className={buttonClass} aria-label={`Edit ${account.name}`}
                                 onClick={() => setEditing({ id: account.id, code: account.code, name: account.name })}>
                                 Edit

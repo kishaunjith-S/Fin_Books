@@ -49,10 +49,10 @@ export default function PaymentListPage() {
           <thead className="border-b border-slate-200 bg-slate-50 text-xs uppercase tracking-wide text-slate-500">
             <tr>
               <th className={thClass}>Payment</th>
-              <th className={thClass}>Date</th>
+              <th className={`${thClass} max-md:hidden`}>Date</th>
               <th className={thClass}>Customer</th>
-              <th className={thClass}>Mode</th>
-              <th className={thClass}>Reference</th>
+              <th className={`${thClass} max-md:hidden`}>Mode</th>
+              <th className={`${thClass} max-md:hidden`}>Reference</th>
               <th className={`${thClass} text-right`}>Amount</th>
             </tr>
           </thead>
@@ -64,10 +64,10 @@ export default function PaymentListPage() {
                     Payment #{payment.id}
                   </Link>
                 </td>
-                <td className={`${tdClass} whitespace-nowrap`}>{formatDate(payment.paymentDate)}</td>
+                <td className={`${tdClass} whitespace-nowrap max-md:hidden`}>{formatDate(payment.paymentDate)}</td>
                 <td className={tdClass}>{payment.customerName}</td>
-                <td className={tdClass}>{PAYMENT_MODE_LABELS[payment.mode]}</td>
-                <td className={`${tdClass} font-mono text-xs`}>{payment.reference ?? '—'}</td>
+                <td className={`${tdClass} max-md:hidden`}>{PAYMENT_MODE_LABELS[payment.mode]}</td>
+                <td className={`${tdClass} font-mono text-xs max-md:hidden`}>{payment.reference ?? '—'}</td>
                 <td className={`${tdClass} whitespace-nowrap text-right tabular-nums`}>
                   {formatRupees(payment.amount)}
                 </td>

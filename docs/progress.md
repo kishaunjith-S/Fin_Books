@@ -23,7 +23,8 @@ Last updated: 2026-12-24
 | Phase 10 | **Production readiness, complete** |
 | Done in Phase 10 | 10a: one Docker image (React app + API), `prod` profile, Actuator health checks, JSON logs with request ids, docker compose, tests on Testcontainers, CI builds the image. 10b: per-address rate limits on login, sign-up, refresh and invitations (429), CSP/HSTS/referrer/permissions headers, an append-only audit log with an admin Activity page, nightly clean-up of expired tokens and invitations. 10c: free public deployment at https://fin-books.onrender.com (Render + Neon), deploys only after CI passes, starts in about 70 s on 0.1 CPU, rate limit checked live behind Cloudflare. 10d: measured at 10k invoices, paged account ledger, ledger queries scoped to the organization (V17), lazy-loaded pages, a 547 MB Alpine image, k6 load test |
 | UI redesign | **Done (PR #3)** ([ADR 016](decisions/016-themes-and-design-system.md)): light/dark/system themes, 6 accent colours, compact density, light or dark sidebar, collapsible grouped sidebar, quick-create menu, account menu, Appearance page, skeleton loading, dashboard cards with icons, split-screen login |
-| Exact next step | Mobile-friendly UI (branch), then email sending and stored PDFs |
+| Mobile layout | **Done (branch `feat/mobile-ui`)**: under 768 px the menu is a slide-in drawer opened from the top bar, lists hide secondary columns (the invoice list becomes two-line rows), invoice lines become cards, wide forms and tables no longer stretch the page |
+| Exact next step | Email sending and stored PDFs |
 
 ## Roadmap
 
@@ -133,6 +134,12 @@ Last updated: 2026-12-24
 |---|---|---|
 | [ADR 016](decisions/016-themes-and-design-system.md): theme variables and shared component classes in `index.css`; `theme/` (options, provider, context) and `public/theme-init.js`; Appearance page (`/settings/appearance`); grouped collapsible sidebar (icons only under 768 px), top bar with quick create, theme switch and account menu; `Menu` and `Skeleton` components; dashboard cards with icons and links; split-screen auth pages; theme-aware chart colours; table hover and loading fades; report pills in the accent colour | Frontend 140/140 (themeOptions 5, Appearance page 2 new; the 133 before kept passing unchanged), lint clean, build OK; chart palettes checked with the palette validator (light #257de0/#f47230 and dark #338ced/#e76624 on #111a2e: all checks pass); browser on a seeded local stack: dashboard, invoices, invoice, customer form, reports, Appearance, login in light and dark, violet accent, light sidebar, account menu, phone width (375 px) | (this branch) |
 
+## Mobile layout (branch `feat/mobile-ui`)
+
+| Task | Verified by | Commit |
+|---|---|---|
+| Phone drawer (`MobileNav`: modal dialog, focus moves in, Escape or a tap outside closes it, the page behind does not scroll), menu button and compact "New" button in the top bar; list columns hidden under 768 px, the invoice list as two-line rows, invoice lines as cards, the accounts, team and journal tables fitted; `fieldset { min-width: 0 }` so a wide table scrolls in its own box | `MobileNav.test.jsx` (4); every page measured at 375 px with no sideways page scroll; desktop checked at 1280 px | this branch |
+
 ## Dependencies introduced
 
 | Where | Dependency | Why |
@@ -229,4 +236,4 @@ GitHub Actions ([.github/workflows/ci.yml](../.github/workflows/ci.yml)) runs th
 | Backend | `LazyStartupTest` | ✅ 1/1 passing |
 | Backend | `CloudflareClientAddressTest` | ✅ 1/1 passing |
 | **Backend total** | | **✅ 312/312** |
-| Frontend | validation, Pagination, vendor list/form, item form logic, item list/form, invoice form logic, invoice list, invoice editor and view, PDF download, payment form logic, record payment, payment view, expense form logic, expense form, expense categories, API client token refresh, sign-up form logic, login and route guard, auth provider, team page, invite page, role visibility, organization switcher, report periods, CSV, dashboard, reports page, chart of accounts, account ledger, manual journals, theme options, Appearance page, ledger paging (`npm test`) | ✅ 141/141 passing |
+| Frontend | validation, Pagination, vendor list/form, item form logic, item list/form, invoice form logic, invoice list, invoice editor and view, PDF download, payment form logic, record payment, payment view, expense form logic, expense form, expense categories, API client token refresh, sign-up form logic, login and route guard, auth provider, team page, invite page, role visibility, organization switcher, report periods, CSV, dashboard, reports page, chart of accounts, account ledger, manual journals, theme options, Appearance page, ledger paging (`npm test`) | ✅ 145/145 passing |

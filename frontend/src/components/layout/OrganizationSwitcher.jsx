@@ -45,7 +45,7 @@ export default function OrganizationSwitcher() {
       onChange={handleChange}
       disabled={switching}
       aria-label="Organization"
-      className="input w-auto max-w-xs py-1.5 font-medium"
+      className="input w-auto min-w-0 max-w-[45vw] py-1.5 font-medium sm:max-w-xs"
     >
       {organizations.map((organization) => (
         <option key={organization.organizationId} value={organization.organizationId}>

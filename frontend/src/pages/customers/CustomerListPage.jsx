@@ -54,10 +54,10 @@ export default function CustomerListPage() {
           <thead className="border-b border-slate-200 bg-slate-50 text-xs uppercase tracking-wide text-slate-500">
             <tr>
               <th className={thClass}>Name</th>
-              <th className={thClass}>Email</th>
+              <th className={`${thClass} max-md:hidden`}>Email</th>
               <th className={thClass}>Phone</th>
-              <th className={thClass}>GSTIN</th>
-              <th className={`${thClass} text-right`}>Terms</th>
+              <th className={`${thClass} max-md:hidden`}>GSTIN</th>
+              <th className={`${thClass} text-right max-md:hidden`}>Terms</th>
               <th className={thClass}>Status</th>
             </tr>
           </thead>
@@ -70,10 +70,10 @@ export default function CustomerListPage() {
                   </Link>
                   {customer.companyName && <div className="text-xs text-slate-500">{customer.companyName}</div>}
                 </td>
-                <td className={tdClass}>{customer.email ?? '—'}</td>
+                <td className={`${tdClass} max-md:hidden`}>{customer.email ?? '—'}</td>
                 <td className={tdClass}>{customer.phone ?? '—'}</td>
-                <td className={`${tdClass} font-mono text-xs`}>{customer.gstin ?? '—'}</td>
-                <td className={`${tdClass} whitespace-nowrap text-right`}>{customer.paymentTermsDays} days</td>
+                <td className={`${tdClass} font-mono text-xs max-md:hidden`}>{customer.gstin ?? '—'}</td>
+                <td className={`${tdClass} whitespace-nowrap text-right max-md:hidden`}>{customer.paymentTermsDays} days</td>
                 <td className={tdClass}>
                   <StatusBadge active={customer.active} />
                 </td>

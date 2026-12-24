@@ -44,11 +44,11 @@ export default function VendorListPage() {
           <thead className="border-b border-slate-200 bg-slate-50 text-xs uppercase tracking-wide text-slate-500">
             <tr>
               <th className={thClass}>Name</th>
-              <th className={thClass}>Contact person</th>
-              <th className={thClass}>Email</th>
+              <th className={`${thClass} max-md:hidden`}>Contact person</th>
+              <th className={`${thClass} max-md:hidden`}>Email</th>
               <th className={thClass}>Phone</th>
-              <th className={thClass}>GSTIN</th>
-              <th className={`${thClass} text-right`}>Terms</th>
+              <th className={`${thClass} max-md:hidden`}>GSTIN</th>
+              <th className={`${thClass} text-right max-md:hidden`}>Terms</th>
               <th className={thClass}>Status</th>
             </tr>
           </thead>
@@ -61,11 +61,11 @@ export default function VendorListPage() {
                   </Link>
                   {vendor.companyName && <div className="text-xs text-slate-500">{vendor.companyName}</div>}
                 </td>
-                <td className={tdClass}>{vendor.contactPerson ?? '—'}</td>
-                <td className={tdClass}>{vendor.email ?? '—'}</td>
+                <td className={`${tdClass} max-md:hidden`}>{vendor.contactPerson ?? '—'}</td>
+                <td className={`${tdClass} max-md:hidden`}>{vendor.email ?? '—'}</td>
                 <td className={tdClass}>{vendor.phone ?? '—'}</td>
-                <td className={`${tdClass} font-mono text-xs`}>{vendor.gstin ?? '—'}</td>
-                <td className={`${tdClass} whitespace-nowrap text-right`}>{vendor.paymentTermsDays} days</td>
+                <td className={`${tdClass} font-mono text-xs max-md:hidden`}>{vendor.gstin ?? '—'}</td>
+                <td className={`${tdClass} whitespace-nowrap text-right max-md:hidden`}>{vendor.paymentTermsDays} days</td>
                 <td className={tdClass}>
                   <StatusBadge active={vendor.active} />
                 </td>

@@ -10,7 +10,7 @@ export default function ListPageHeader({ title, newPath, newLabel }) {
 
   return (
     <>
-      <div className="flex items-center justify-between">
+      <div className="flex items-center justify-between gap-3">
         <h1 className="text-2xl font-semibold tracking-tight text-slate-900">{title}</h1>
         {canEdit && (
           <Link

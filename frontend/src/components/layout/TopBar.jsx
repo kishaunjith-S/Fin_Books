@@ -1,4 +1,4 @@
-import { ChevronDown, FileText, LogOut, Moon, NotebookPen, Package, Palette, Plus, Receipt, Sun, Users, Wallet } from 'lucide-react'
+import { ChevronDown, FileText, LogOut, Menu as MenuIcon, Moon, NotebookPen, Package, Palette, Plus, Receipt, Sun, Users, Wallet } from 'lucide-react'
 import { Link, useNavigate } from 'react-router'
 import { useAuth, usePermissions } from '../../auth/authContext'
 import { roleLabel } from '../../constants/roles'
@@ -20,7 +20,7 @@ function initials(name = '') {
 }
 
 /** The bar above every page: organization, quick create, light/dark switch and the user's menu. */
-export default function TopBar() {
+export default function TopBar({ onOpenMenu }) {
   const { user, logout } = useAuth()
   const { canEdit } = usePermissions()
   const { resolvedMode, setAppearance } = useTheme()
@@ -33,13 +33,21 @@ export default function TopBar() {
   }
 
   return (
-    <header className="sticky top-0 z-20 flex h-14 items-center justify-between gap-4 border-b border-slate-200 bg-surface/85 px-4 sm:px-6 backdrop-blur print:hidden">
-      <OrganizationSwitcher />
+    <header className="sticky top-0 z-20 flex h-14 items-center justify-between gap-2 border-b sm:gap-4 border-slate-200 bg-surface/85 px-4 sm:px-6 backdrop-blur print:hidden">
+      <div className="flex min-w-0 items-center gap-2">
+        {onOpenMenu && (
+          <button type="button" onClick={onOpenMenu} aria-label="Open menu" className="btn btn-ghost -ml-2 size-9 shrink-0 p-0">
+            <MenuIcon aria-hidden="true" className="size-5" />
+          </button>
+        )}
+        <OrganizationSwitcher />
+      </div>
 
       <div className="flex items-center gap-2">
         {canEdit && (
           <Menu label="Quick create" buttonClassName="btn btn-primary btn-sm"
-            button={<><Plus aria-hidden="true" className="size-4" /> New <ChevronDown aria-hidden="true" className="size-3.5 opacity-80" /></>}>
+            button={<><Plus aria-hidden="true" className="size-4" /> <span className="max-sm:sr-only">New</span>
+              <ChevronDown aria-hidden="true" className="size-3.5 opacity-80 max-sm:hidden" /></>}>
             {(close) => (
               <>
                 <div className="px-2.5 pb-1 pt-1.5 text-xs font-medium text-slate-500">Create</div>

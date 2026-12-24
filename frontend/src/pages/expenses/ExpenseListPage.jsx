@@ -88,9 +88,9 @@ export default function ExpenseListPage() {
             <tr>
               <th className={thClass}>Date</th>
               <th className={thClass}>Expense</th>
-              <th className={thClass}>Category</th>
-              <th className={thClass}>Vendor</th>
-              <th className={`${thClass} text-right`}>GST</th>
+              <th className={`${thClass} max-md:hidden`}>Category</th>
+              <th className={`${thClass} max-md:hidden`}>Vendor</th>
+              <th className={`${thClass} text-right max-md:hidden`}>GST</th>
               <th className={`${thClass} text-right`}>Total</th>
             </tr>
           </thead>
@@ -105,9 +105,9 @@ export default function ExpenseListPage() {
                       {expenseName(expense)}
                     </Link>
                   </td>
-                  <td className={tdClass}>{expense.categoryName}</td>
-                  <td className={tdClass}>{expense.vendorName ?? '—'}</td>
-                  <td className={`${tdClass} whitespace-nowrap text-right tabular-nums`}>
+                  <td className={`${tdClass} max-md:hidden`}>{expense.categoryName}</td>
+                  <td className={`${tdClass} max-md:hidden`}>{expense.vendorName ?? '—'}</td>
+                  <td className={`${tdClass} whitespace-nowrap text-right tabular-nums max-md:hidden`}>
                     {gst > 0 ? formatRupees(gst) : '—'}
                   </td>
                   <td className={`${tdClass} whitespace-nowrap text-right tabular-nums`}>{formatRupees(expense.total)}</td>

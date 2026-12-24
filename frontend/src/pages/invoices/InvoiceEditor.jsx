@@ -92,18 +92,18 @@ export default function InvoiceEditor({ draft, initialValues }) {
           </button>
         </FormSection>
 
-        <div className="flex flex-wrap items-start justify-between gap-6">
+        <div className="flex flex-wrap items-start justify-between gap-6 max-sm:flex-col max-sm:items-stretch">
           <FormField label="Notes" htmlFor="notes" error={errors.notes} hint="Printed on the invoice"
-            className="min-w-72 flex-1">
+            className="min-w-0 flex-1 sm:min-w-72">
             <textarea {...bind('notes')} rows={3} maxLength={1000} className={inputClass} />
           </FormField>
 
           <div>
             {preview && <InvoiceTotals invoice={preview} stale={form.previewStale} />}
-            {!preview && <p className="w-72 text-sm text-slate-500">Totals appear once a customer and a complete line are entered.</p>}
-            {form.previewError && <p className="mt-2 w-72 text-xs text-red-600">{form.previewError}</p>}
+            {!preview && <p className="text-sm text-slate-500 sm:w-72">Totals appear once a customer and a complete line are entered.</p>}
+            {form.previewError && <p className="mt-2 text-xs text-red-600 sm:w-72">{form.previewError}</p>}
             {preview && !preview.organizationGstin && (
-              <p className="mt-2 w-72 text-xs text-slate-500">
+              <p className="mt-2 text-xs text-slate-500 sm:w-72">
                 Your organization has no GSTIN, so no GST is charged.
               </p>
             )}
@@ -146,13 +146,17 @@ export default function InvoiceEditor({ draft, initialValues }) {
   )
 }
 
+// On a phone each line is a card: the table's header row is hidden, so each field shows its own
+// small label (aria-hidden: the inputs already have full labels like "Line 2 quantity").
+const phoneLabel = 'mb-1 block text-xs font-medium text-slate-500 md:hidden'
+
 function LinesTable({ form }) {
   const { values, errors, items, preview } = form
 
   return (
-    <div className="overflow-x-auto">
-      <table className="min-w-full text-left text-sm">
-        <thead className="text-xs uppercase tracking-wide text-slate-500">
+    <div className="md:overflow-x-auto">
+      <table className="min-w-full text-left text-sm max-md:block">
+        <thead className="text-xs uppercase tracking-wide text-slate-500 max-md:hidden">
           <tr>
             <th className="w-8 pb-2 font-medium">#</th>
             <th className="min-w-56 pb-2 pr-2 font-medium">Item and description</th>
@@ -164,7 +168,7 @@ function LinesTable({ form }) {
             <th className="w-8 pb-2" />
           </tr>
         </thead>
-        <tbody>
+        <tbody className="max-md:block max-md:space-y-3">
           {values.lines.map((line, index) => {
             const number = index + 1
             // Props for one cell input. Labels are for screen readers: "Line 2 quantity".
@@ -190,9 +194,13 @@ function LinesTable({ form }) {
             const amount = preview?.lines?.[index]?.amount
 
             return (
-              <tr key={line.key} className="align-top">
-                <td className="py-1.5 pr-2 pt-3 text-slate-500">{number}</td>
-                <td className="py-1.5 pr-2">
+              <tr key={line.key} className="align-top max-md:relative max-md:grid max-md:grid-cols-2 max-md:gap-x-3
+                max-md:gap-y-2 max-md:rounded-lg max-md:border max-md:border-slate-200 max-md:p-3">
+                <td className="py-1.5 pr-2 pt-3 text-slate-500 max-md:col-span-2 max-md:p-0 max-md:text-xs max-md:font-semibold">
+                  <span className="md:hidden">Line </span>{number}
+                </td>
+                <td className="py-1.5 pr-2 max-md:col-span-2 max-md:p-0">
+                  <span aria-hidden="true" className={phoneLabel}>Item</span>
                   <select {...cell('itemId', 'item')}>
                     <option value="">— One-off line —</option>
                     {items.map((item) => (
@@ -209,21 +217,25 @@ function LinesTable({ form }) {
                   <input {...cell('description', 'description')} maxLength={500} placeholder="Description (optional)"
                     className={`${cellInputClass} mt-1 text-xs`} />
                 </td>
-                <td className="py-1.5 pr-2">
+                <td className="py-1.5 pr-2 max-md:p-0">
+                  <span aria-hidden="true" className={phoneLabel}>HSN/SAC</span>
                   <input {...cell('hsnSacCode', 'HSN/SAC code')} inputMode="numeric" maxLength={8}
                     className={`${cellInputClass} font-mono`} />
                   {error('hsnSacCode')}
                 </td>
-                <td className="py-1.5 pr-2">
+                <td className="py-1.5 pr-2 max-md:p-0">
+                  <span aria-hidden="true" className={phoneLabel}>Quantity</span>
                   <input {...cell('quantity', 'quantity')} inputMode="decimal" />
                   {line.unit && <p className="mt-1 text-xs text-slate-500">{line.unit}</p>}
                   {error('quantity')}
                 </td>
-                <td className="py-1.5 pr-2">
+                <td className="py-1.5 pr-2 max-md:p-0">
+                  <span aria-hidden="true" className={phoneLabel}>Price (₹)</span>
                   <input {...cell('unitPrice', 'unit price')} inputMode="decimal" placeholder="0.00" />
                   {error('unitPrice')}
                 </td>
-                <td className="py-1.5 pr-2">
+                <td className="py-1.5 pr-2 max-md:p-0">
+                  <span aria-hidden="true" className={phoneLabel}>GST</span>
                   <select {...cell('gstRate', 'GST rate')}>
                     {rates.map((rate) => (
                       <option key={rate} value={rate}>
@@ -234,11 +246,14 @@ function LinesTable({ form }) {
                 </td>
                 <td
                   data-testid={`line-${number}-amount`}
-                  className={`py-1.5 pt-3 text-right tabular-nums ${form.previewStale ? 'opacity-50' : ''}`}
+                  className={`py-1.5 pt-3 text-right tabular-nums max-md:col-span-2 max-md:flex max-md:items-center
+                    max-md:justify-between max-md:border-t max-md:border-slate-100 max-md:p-0 max-md:pt-2 max-md:font-semibold
+                    ${form.previewStale ? 'opacity-50' : ''}`}
                 >
+                  <span aria-hidden="true" className={phoneLabel}>Amount</span>
                   {amount === undefined ? '—' : formatRupees(amount)}
                 </td>
-                <td className="py-1.5 pl-2 pt-2">
+                <td className="py-1.5 pl-2 pt-2 max-md:absolute max-md:right-2 max-md:top-2 max-md:p-0">
                   {values.lines.length > 1 && (
                     <button
                       type="button"
