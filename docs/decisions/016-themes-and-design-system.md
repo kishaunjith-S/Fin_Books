@@ -17,7 +17,7 @@ The screens worked, but they looked like a plain prototype. Each page repeated l
 - **The choice is stored in `localStorage` (`finbooks.appearance`)** and applied by `ThemeProvider`. "Match my device" follows `prefers-color-scheme` live. To avoid a flash of the wrong theme, `public/theme-init.js` sets the attributes before the page draws. It is a separate file, not an inline script, so the CSP stays strict. Unknown saved values fall back to the defaults.
 - **Chart colours are variables too** (`--chart-sales`, `--chart-expenses`), with separate light and dark steps of the same two hues. Both pairs pass the palette check (lightness band, chroma, colour-blind separation, contrast) against their own surface. The chart keeps its legend and its "Show as a table" view.
 - **The layout:**
-  - a collapsible icon sidebar in groups (Sales, Purchases, Accountant, Organization); it folds to icons on screens under 768 px
+  - a collapsible icon sidebar in groups (Sales, Purchases, Accountant, Organization); under 768 px it becomes a slide-in drawer opened from a menu button in the top bar
   - a top bar with a "New" quick-create menu, a light/dark switch and an account menu
   - an Appearance page under Organization
   - skeleton placeholders instead of "Loading…" text (screen readers still hear "Loading…")

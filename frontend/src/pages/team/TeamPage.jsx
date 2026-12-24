@@ -86,13 +86,14 @@ export default function TeamPage() {
       <Alert>{error}</Alert>
       {link && <LinkBox link={link} onClose={() => setLink(null)} />}
 
-      <table className="card mt-5 w-full overflow-hidden text-left text-sm">
+      <div className="card mt-5 overflow-x-auto">
+      <table className="w-full text-left text-sm">
         <thead className="bg-slate-50 text-slate-500">
           <tr>
             <th className={thClass}>Name</th>
-            <th className={thClass}>Email</th>
+            <th className={`${thClass} max-md:hidden`}>Email</th>
             <th className={thClass}>Role</th>
-            <th className={thClass}>Joined</th>
+            <th className={`${thClass} max-md:hidden`}>Joined</th>
             {isAdmin && <th className={thClass}><span className="sr-only">Actions</span></th>}
           </tr>
         </thead>
@@ -108,7 +109,7 @@ export default function TeamPage() {
                   {member.fullName}
                   {isMe && <span className="ml-2 text-xs text-slate-400">(you)</span>}
                 </td>
-                <td className={tdClass}>{member.email}</td>
+                <td className={`${tdClass} max-md:hidden`}>{member.email}</td>
                 <td className={tdClass}>
                   {isAdmin && !isMe ? (
                     <select
@@ -125,7 +126,7 @@ export default function TeamPage() {
                     roleLabel(member.role)
                   )}
                 </td>
-                <td className={tdClass}>{formatDate(member.joinedAt.slice(0, 10))}</td>
+                <td className={`${tdClass} max-md:hidden`}>{formatDate(member.joinedAt.slice(0, 10))}</td>
                 {isAdmin && (
                   <td className={`${tdClass} text-right`}>
                     <button
@@ -142,6 +143,7 @@ export default function TeamPage() {
           })}
         </tbody>
       </table>
+      </div>
 
       {isAdmin && (
         <>

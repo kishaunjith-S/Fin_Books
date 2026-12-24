@@ -56,7 +56,11 @@ function navClass(collapsed) {
   ].join(' ')
 }
 
-export default function Sidebar({ collapsed = false, onToggle }) {
+/**
+ * The main menu. On a desktop it sits on the left (collapsible to icons); on a phone the same
+ * menu opens in a drawer (`drawer`), full width, where picking a page calls `onNavigate`.
+ */
+export default function Sidebar({ collapsed = false, onToggle, drawer = false, onNavigate }) {
   const { isAdmin } = usePermissions()
   const groups = NAV_GROUPS
     .map((group) => ({ ...group, items: group.items.filter((item) => isAdmin || !item.adminOnly) }))
@@ -64,8 +68,8 @@ export default function Sidebar({ collapsed = false, onToggle }) {
 
   return (
     <aside
-      className={`sticky top-0 flex h-screen shrink-0 flex-col border-r border-[var(--sidebar-border)] bg-[var(--sidebar-bg)]
-        transition-[width] duration-200 ease-out ${collapsed ? 'w-16' : 'w-60'}`}
+      className={`flex shrink-0 flex-col border-r border-[var(--sidebar-border)] bg-[var(--sidebar-bg)]
+        ${drawer ? 'h-full w-72' : `sticky top-0 h-screen transition-[width] duration-200 ease-out ${collapsed ? 'w-16' : 'w-60'}`}`}
     >
       <div className={`flex h-14 items-center ${collapsed ? 'justify-center' : 'px-5'}`}>
         <Logo compact={collapsed} />
@@ -82,7 +86,8 @@ export default function Sidebar({ collapsed = false, onToggle }) {
             <div className="space-y-0.5">
               {group.items.map(({ to, label, icon: Icon }) => (
                 // "end" on "/" stops Dashboard from being highlighted on every page.
-                <NavLink key={to} to={to} end={to === '/'} className={navClass(collapsed)} title={collapsed ? label : undefined}>
+                <NavLink key={to} to={to} end={to === '/'} className={navClass(collapsed)} title={collapsed ? label : undefined}
+                  onClick={onNavigate}>
                   {({ isActive }) => (
                     <>
                       {isActive && <span aria-hidden="true" className="absolute inset-y-1.5 left-0 w-1 rounded-r bg-brand-500" />}

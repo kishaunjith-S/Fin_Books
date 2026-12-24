@@ -104,8 +104,8 @@ export default function JournalFormPage() {
             <thead className="bg-slate-50 text-slate-600">
               <tr>
                 <th scope="col" className="px-3 py-2 text-left font-medium">Account</th>
-                <th scope="col" className="w-36 min-w-32 px-3 py-2 text-right font-medium">Debit</th>
-                <th scope="col" className="w-36 min-w-32 px-3 py-2 text-right font-medium">Credit</th>
+                <th scope="col" className="w-36 min-w-24 px-3 py-2 text-right font-medium md:min-w-32">Debit</th>
+                <th scope="col" className="w-36 min-w-24 px-3 py-2 text-right font-medium md:min-w-32">Credit</th>
                 <th scope="col" className="w-12 px-3 py-2"><span className="sr-only">Remove</span></th>
               </tr>
             </thead>
@@ -113,7 +113,7 @@ export default function JournalFormPage() {
               {lines.map((line, index) => (
                 <tr key={index}>
                   <td className="px-3 py-2">
-                    <select value={line.accountId} aria-label={`Account, line ${index + 1}`} className={`${inputClass} min-w-56`}
+                    <select value={line.accountId} aria-label={`Account, line ${index + 1}`} className={`${inputClass} min-w-40 md:min-w-56`}
                       onChange={(e) => change(index, 'accountId', e.target.value)}>
                       <option value="">{accounts ? 'Choose an account' : 'Loading…'}</option>
                       {accounts && ACCOUNT_TYPES.map((type) => (

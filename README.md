@@ -79,7 +79,7 @@ Small businesses in India need three things from their accounts: invoices that g
 
 | | |
 |---|---|
-| **Tested** | 313 backend tests on a real PostgreSQL (Testcontainers) and 141 frontend tests; key logic checked with mutation testing |
+| **Tested** | 313 backend tests on a real PostgreSQL (Testcontainers) and 145 frontend tests; key logic checked with mutation testing |
 | **Continuous integration** | Every push and pull request runs the tests, lint, a production build, a secrets check and the Docker image build on GitHub Actions |
 | **Continuous delivery** | Render deploys `main` automatically, but only after every check has passed |
 | **Safe database changes** | Versioned Flyway migrations, plus database-level guards so the books cannot be unbalanced |
@@ -139,7 +139,7 @@ To work on the code (run the backend and frontend separately, run the tests), fo
 - ✅ Invoicing with GST, payments, expenses, double-entry ledger, reports, teams and roles
 - ✅ Production readiness: one Docker image, security hardening, audit log, free public deployment
 - ✅ Performance: measured at 10,000 invoices, query plans tuned, k6 load tests, pages loaded on demand
-- 🔜 A mobile-friendly layout
+- ✅ Works on phones: a slide-in menu, lists that fit the screen, invoice lines as cards
 - 🔜 Emailing invoices to customers and storing their PDFs
 
 ## About

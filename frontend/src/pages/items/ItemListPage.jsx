@@ -57,11 +57,11 @@ export default function ItemListPage() {
           <thead className="border-b border-slate-200 bg-slate-50 text-xs uppercase tracking-wide text-slate-500">
             <tr>
               <th className={thClass}>Name</th>
-              <th className={thClass}>Type</th>
-              <th className={thClass}>SKU</th>
-              <th className={thClass}>HSN/SAC</th>
+              <th className={`${thClass} max-md:hidden`}>Type</th>
+              <th className={`${thClass} max-md:hidden`}>SKU</th>
+              <th className={`${thClass} max-md:hidden`}>HSN/SAC</th>
               <th className={`${thClass} text-right`}>Price</th>
-              <th className={`${thClass} text-right`}>GST</th>
+              <th className={`${thClass} text-right max-md:hidden`}>GST</th>
               <th className={thClass}>Status</th>
             </tr>
           </thead>
@@ -74,13 +74,13 @@ export default function ItemListPage() {
                   </Link>
                   {item.unit && <div className="text-xs text-slate-500">per {item.unit}</div>}
                 </td>
-                <td className={tdClass}>{TYPE_LABELS[item.itemType]}</td>
-                <td className={tdClass}>{item.sku ?? '—'}</td>
-                <td className={`${tdClass} font-mono text-xs`}>{item.hsnSacCode ?? '—'}</td>
+                <td className={`${tdClass} max-md:hidden`}>{TYPE_LABELS[item.itemType]}</td>
+                <td className={`${tdClass} max-md:hidden`}>{item.sku ?? '—'}</td>
+                <td className={`${tdClass} font-mono text-xs max-md:hidden`}>{item.hsnSacCode ?? '—'}</td>
                 <td className={`${tdClass} whitespace-nowrap text-right tabular-nums`}>
                   {formatRupees(item.sellingPrice)}
                 </td>
-                <td className={`${tdClass} whitespace-nowrap text-right`}>{item.gstRate}%</td>
+                <td className={`${tdClass} whitespace-nowrap text-right max-md:hidden`}>{item.gstRate}%</td>
                 <td className={tdClass}>
                   <StatusBadge active={item.active} />
                 </td>
