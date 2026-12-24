@@ -13,7 +13,7 @@ function show(value, kind) {
 export default function ReportTable({ table }) {
   const align = (kind) => (kind === 'text' || kind === 'month' ? 'text-left' : 'text-right tabular-nums')
   return (
-    <div className="mt-4 overflow-x-auto rounded-lg border border-slate-200 bg-white">
+    <div className="card mt-4 overflow-x-auto">
       <table className="min-w-full text-sm">
         <thead className="bg-slate-50 text-slate-600">
           <tr>

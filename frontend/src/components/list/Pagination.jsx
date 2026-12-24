@@ -4,7 +4,7 @@ export default function Pagination({ data, onPageChange }) {
 
   const first = data.page * data.size + 1
   const last = data.page * data.size + data.content.length
-  const buttonClass = 'rounded-md border border-slate-300 bg-white px-3 py-1.5 disabled:opacity-40'
+  const buttonClass = 'btn btn-secondary btn-sm'
 
   return (
     <div className="mt-3 flex items-center justify-between text-sm text-slate-600">

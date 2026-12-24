@@ -1,6 +1,6 @@
 // Shared Tailwind classes, so every input in the app looks the same.
 export const inputClass =
-  'w-full rounded-md border border-slate-300 bg-white px-3 py-2 text-sm focus:border-brand-600 focus:outline-none aria-[invalid=true]:border-red-500'
+  'input'
 
 /**
  * Label + input + error message. The input itself is passed as children, so this

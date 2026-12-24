@@ -9,8 +9,9 @@ import StatusBadge from '../../components/StatusBadge'
 import { ACCOUNT_TYPES, isAppAccount } from '../../constants/accountTypes'
 import { formatDate } from '../../utils/dates'
 import { formatRupees } from '../../utils/money'
+import { TableSkeleton } from '../../components/Skeleton'
 
-const buttonClass = 'rounded-md border border-slate-300 bg-white px-2.5 py-1 text-xs hover:bg-slate-50'
+const buttonClass = 'btn btn-secondary px-2.5 py-1 text-xs'
 const EMPTY = { code: '', name: '', type: 'ASSET' }
 
 /**
@@ -70,18 +71,18 @@ export default function AccountsPage() {
 
   return (
     <div>
-      <h1 className="text-2xl font-semibold">Chart of accounts</h1>
+      <h1 className="text-2xl font-semibold tracking-tight text-slate-900">Chart of accounts</h1>
       <p className="mt-1 text-sm text-slate-500">
         The ledger’s accounts. Invoices, payments and expenses post to them by themselves; use a{' '}
-        <Link to="/journals" className="text-brand-600 hover:underline">manual journal</Link> for anything else.
+        <Link to="/journals" className="link">manual journal</Link> for anything else.
         {data && ` Balances as of ${formatDate(data.asOf)}.`}
       </p>
       <Alert kind="success">{message}</Alert>
       <Alert>{error}</Alert>
-      {!data && !error && <p className="mt-4 text-sm text-slate-500">Loading…</p>}
+      {!data && !error && <TableSkeleton rows={10} />}
 
       {canEdit && data && (
-        <form onSubmit={handleAdd} className="mt-5 flex flex-wrap items-end gap-2 rounded-lg border border-slate-200 bg-white p-4">
+        <form onSubmit={handleAdd} className="card mt-5 flex flex-wrap items-end gap-2 p-4">
           <label className="flex w-28 flex-col gap-1 text-sm">
             <span className="text-slate-600">Code</span>
             <input value={draft.code} onChange={(e) => setDraft({ ...draft, code: e.target.value })}
@@ -99,7 +100,7 @@ export default function AccountsPage() {
             </select>
           </label>
           <button type="submit"
-            className="rounded-md bg-brand-600 px-4 py-2 text-sm font-medium text-white hover:bg-brand-700">
+            className="btn btn-primary">
             Add account
           </button>
         </form>
@@ -111,7 +112,7 @@ export default function AccountsPage() {
         return (
           <section key={type.value} className="mt-6">
             <h2 className="font-medium">{type.label}</h2>
-            <div className="mt-2 overflow-hidden rounded-lg border border-slate-200 bg-white">
+            <div className="card mt-2 overflow-hidden">
               <table className="min-w-full text-sm">
                 <thead className="bg-slate-50 text-slate-600">
                   <tr>
@@ -140,7 +141,7 @@ export default function AccountsPage() {
                       <td className="px-4 py-2 tabular-nums text-slate-500">{account.code}</td>
                       <td className="px-4 py-2">
                         <Link to={`/accounts/${account.id}`}
-                          className={`hover:underline ${account.active ? 'text-blue-700' : 'text-slate-400'}`}>
+                          className={`hover:underline ${account.active ? 'text-link' : 'text-slate-400'}`}>
                           {account.name}
                         </Link>
                         {account.systemKey && <span className="ml-2 text-xs text-slate-400">system</span>}

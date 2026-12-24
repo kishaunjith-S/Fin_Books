@@ -39,7 +39,7 @@ export default function VendorListPage() {
 
       <Alert>{error}</Alert>
 
-      <div className="mt-4 overflow-x-auto rounded-lg border border-slate-200 bg-white">
+      <div className="card mt-4 overflow-x-auto">
         <table className="min-w-full text-left text-sm">
           <thead className="border-b border-slate-200 bg-slate-50 text-xs uppercase tracking-wide text-slate-500">
             <tr>
@@ -52,11 +52,11 @@ export default function VendorListPage() {
               <th className={thClass}>Status</th>
             </tr>
           </thead>
-          <tbody className={loading ? 'opacity-50' : undefined}>
+          <tbody className={`transition-opacity duration-200 ${loading ? 'opacity-50' : ''}`}>
             {vendors.map((vendor) => (
-              <tr key={vendor.id} className="border-b border-slate-100 last:border-0 hover:bg-slate-50">
+              <tr key={vendor.id} className="border-b border-slate-100 last:border-0 transition-colors hover:bg-slate-50">
                 <td className={tdClass}>
-                  <Link to={`/vendors/${vendor.id}`} className="font-medium text-brand-700 hover:underline">
+                  <Link to={`/vendors/${vendor.id}`} className="link font-medium">
                     {vendor.displayName}
                   </Link>
                   {vendor.companyName && <div className="text-xs text-slate-500">{vendor.companyName}</div>}

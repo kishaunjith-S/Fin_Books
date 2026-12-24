@@ -112,7 +112,7 @@ function ExpenseForm({ id }) {
             htmlFor="categoryId"
             required
             error={errors.categoryId}
-            hint={<Link to="/expenses/categories" className="text-brand-600 hover:underline">Manage categories</Link>}
+            hint={<Link to="/expenses/categories" className="link">Manage categories</Link>}
           >
             <select {...bind('categoryId')} className={inputClass}>
               <option value="">Select a category</option>

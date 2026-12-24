@@ -32,7 +32,7 @@ export default function JournalListPage() {
       </p>
       <Alert>{error}</Alert>
 
-      <div className="mt-4 overflow-hidden rounded-lg border border-slate-200 bg-white">
+      <div className="card mt-4 overflow-hidden">
         <table className="min-w-full text-sm">
           <thead className="bg-slate-50 text-slate-600">
             <tr>
@@ -50,7 +50,7 @@ export default function JournalListPage() {
               <tr key={journal.id}>
                 <td className="whitespace-nowrap px-4 py-2">{formatDate(journal.date)}</td>
                 <td className="px-4 py-2">
-                  <Link to={`/journals/${journal.id}`} className="text-blue-700 hover:underline">
+                  <Link to={`/journals/${journal.id}`} className="link">
                     {journal.description}
                   </Link>
                   {journal.kind === 'MANUAL_REVERSED' && (

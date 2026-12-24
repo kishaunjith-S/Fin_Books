@@ -6,6 +6,7 @@ import Alert from '../../components/Alert'
 import InvoiceEditor from './InvoiceEditor'
 import { fromInvoice, newInvoice } from './invoiceForm'
 import InvoiceView from './InvoiceView'
+import { RecordSkeleton } from '../../components/Skeleton'
 
 /**
  * /invoices/new -> the editor, empty.
@@ -46,13 +47,13 @@ function SavedInvoice({ id }) {
     return (
       <div>
         <Alert>{loadError}</Alert>
-        <Link to="/invoices" className="mt-4 inline-block text-sm text-brand-600 hover:underline">
+        <Link to="/invoices" className="link mt-4 inline-block text-sm">
           Back to invoices
         </Link>
       </div>
     )
   }
-  if (!invoice) return <p className="text-sm text-slate-500">Loading…</p>
+  if (!invoice) return <RecordSkeleton />
 
   return invoice.status === 'DRAFT'
     ? <InvoiceEditor draft={invoice} initialValues={fromInvoice(invoice)} />

@@ -55,7 +55,7 @@ export default function SignupPage() {
       footer={
         <>
           Already have an account?{' '}
-          <Link to="/login" className="font-medium text-brand-600 hover:underline">
+          <Link to="/login" className="link font-medium">
             Log in
           </Link>
         </>
@@ -92,7 +92,7 @@ export default function SignupPage() {
 
         <Alert>{error}</Alert>
         <button type="submit" disabled={submitting}
-          className="w-full rounded-md bg-brand-600 px-4 py-2 text-sm font-medium text-white hover:bg-brand-700 disabled:opacity-60">
+          className="btn btn-primary w-full">
           {submitting ? 'Creating…' : 'Create account'}
         </button>
       </form>

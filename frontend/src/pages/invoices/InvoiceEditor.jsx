@@ -10,7 +10,7 @@ import { formatRupees } from '../../utils/money'
 import InvoiceTotals from './InvoiceTotals'
 
 const cellInputClass =
-  'w-full rounded-md border border-slate-300 bg-white px-2 py-1.5 text-sm focus:border-brand-600 focus:outline-none aria-[invalid=true]:border-red-500'
+  'input px-2 py-1.5'
 
 /** The draft invoice editor: header fields, the lines table and live totals from the backend. */
 export default function InvoiceEditor({ draft, initialValues }) {
@@ -31,11 +31,11 @@ export default function InvoiceEditor({ draft, initialValues }) {
 
   return (
     <div className="max-w-6xl">
-      <Link to="/invoices" className="text-sm text-brand-600 hover:underline">
+      <Link to="/invoices" className="link text-sm">
         ← Invoices
       </Link>
       <div className="mt-2 flex items-center gap-3">
-        <h1 className="text-2xl font-semibold">{form.isEdit ? `Draft #${draft.id}` : 'New invoice'}</h1>
+        <h1 className="text-2xl font-semibold tracking-tight text-slate-900">{form.isEdit ? `Draft #${draft.id}` : 'New invoice'}</h1>
         <span className="rounded-full bg-slate-100 px-2 py-0.5 text-xs font-medium text-slate-600">Draft</span>
       </div>
       <p className="mt-1 text-sm text-slate-500">
@@ -86,7 +86,7 @@ export default function InvoiceEditor({ draft, initialValues }) {
           <button
             type="button"
             onClick={form.addLine}
-            className="mt-3 rounded-md border border-slate-300 bg-white px-3 py-1.5 text-sm hover:bg-slate-50"
+            className="btn btn-secondary btn-sm mt-3"
           >
             + Add line
           </button>
@@ -114,7 +114,7 @@ export default function InvoiceEditor({ draft, initialValues }) {
           <button
             type="submit"
             disabled={form.busy}
-            className="rounded-md border border-slate-300 bg-white px-4 py-2 text-sm font-medium hover:bg-slate-50 disabled:opacity-50"
+            className="btn btn-secondary"
           >
             Save draft
           </button>
@@ -122,7 +122,7 @@ export default function InvoiceEditor({ draft, initialValues }) {
             type="button"
             onClick={form.handleIssue}
             disabled={form.busy}
-            className="rounded-md bg-brand-600 px-4 py-2 text-sm font-medium text-white hover:bg-brand-700 disabled:opacity-50"
+            className="btn btn-primary"
           >
             Issue invoice
           </button>
@@ -134,7 +134,7 @@ export default function InvoiceEditor({ draft, initialValues }) {
               type="button"
               onClick={form.handleDelete}
               disabled={form.busy}
-              className="ml-auto rounded-md border border-red-200 bg-white px-3 py-2 text-sm text-red-700 hover:bg-red-50"
+              className="btn btn-danger btn-sm ml-auto"
             >
               Delete draft
             </button>

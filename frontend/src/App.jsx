@@ -15,6 +15,7 @@ import ExpenseListPage from './pages/expenses/ExpenseListPage'
 import NotFoundPage from './pages/NotFoundPage'
 import TeamPage from './pages/team/TeamPage'
 import ActivityPage from './pages/activity/ActivityPage'
+import AppearancePage from './pages/settings/AppearancePage'
 import ReportsPage from './pages/reports/ReportsPage'
 import AccountsPage from './pages/accounts/AccountsPage'
 import AccountLedgerPage from './pages/accounts/AccountLedgerPage'
@@ -69,6 +70,7 @@ function App() {
           <Route path="reports" element={<ReportsPage />} />
           <Route path="team" element={<TeamPage />} />
           <Route path="activity" element={<ActivityPage />} />
+          <Route path="settings/appearance" element={<AppearancePage />} />
           <Route path="*" element={<NotFoundPage />} />
         </Route>
       </Route>

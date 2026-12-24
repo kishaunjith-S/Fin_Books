@@ -122,10 +122,11 @@ Flyway owns the schema: every change is a versioned SQL file in `backend/src/mai
 
 ```
 frontend/src/
-├── main.jsx                  mounts <App/> inside <BrowserRouter> and <AuthProvider>
+├── main.jsx                  mounts <App/> inside <ThemeProvider>, <BrowserRouter> and <AuthProvider>
 ├── App.jsx                   route table: URL → page (/login, /signup public; the rest inside <RequireAuth>)
 ├── auth/                     AuthProvider (login state, refresh on page load, accept invitation, switch organization), authContext.js (useAuth, usePermissions), RequireAuth (route guard)
-├── index.css                 Tailwind import + @theme colour tokens
+├── index.css                 Tailwind import, theme variables (light/dark, accents, density, sidebar, chart colours) and the shared .btn/.input/.card/.link/.skeleton classes (ADR 016)
+├── theme/                    themeOptions.js (choices, defaults, read/apply), ThemeProvider (saves to localStorage, follows the device's dark mode), themeContext.js (useTheme)
 ├── api/
 │   ├── client.js             shared Axios instance (baseURL /api); access token in memory, Bearer header, on 401 one shared refresh then retry
 │   ├── auth.js               signup, login, refresh, logout, invitations, my organizations, switch
@@ -142,9 +143,11 @@ frontend/src/
 │   ├── expenses.js          CRUD + previewExpenseTax
 │   └── expenseCategories.js list, add, rename, activate/deactivate, delete
 ├── components/
-│   ├── layout/               AppLayout (frame + <Outlet/>), Sidebar
+│   ├── layout/               AppLayout (frame + <Outlet/>), Sidebar (grouped, collapsible), TopBar (quick create, theme switch, account menu), Logo, OrganizationSwitcher
 │   ├── form/                 FormField, StateSelect, RecordFormLayout (+ FormSection)
 │   ├── list/                 ListPageHeader, Pagination, shared table/filter classes
+│   ├── Menu.jsx              dropdown menu (outside click and Escape close it)
+│   ├── Skeleton.jsx          loading placeholders (Table, Page, Record)
 │   ├── Alert.jsx
 │   ├── StatusBadge.jsx
 │   └── InvoiceStatusBadge.jsx  Draft/Issued/Paid/Void, or Overdue (worked out, not stored)
@@ -157,7 +160,8 @@ frontend/src/
 Conventions:
 - Pages never call Axios directly; they call functions in `api/`.
 - List filters and the current page live in the URL query string (`useSearchParams`), so a view survives a refresh and can be shared.
-- Styling is Tailwind utility classes only; shared colours are tokens in `@theme`.
+- Styling is Tailwind utility classes plus the shared component classes in `index.css` (`btn btn-primary`, `input`, `card`, `link`). Colours come from theme variables, never hex values in components, so light/dark mode and the accent apply everywhere ([ADR 016](decisions/016-themes-and-design-system.md)).
+- `public/theme-init.js` applies the saved theme before React starts, so pages do not flash; it is a file, not an inline script, because of the CSP.
 - Forms validate in the browser for quick feedback, then show the backend's `fieldErrors` (400) next to the matching inputs and other Problem Details (409, 404) above the form. The backend stays the real check.
 - Create and edit share one form page (`/customers/new`, `/customers/:id`).
 - A new record screen = an API file, a `xxxForm.js` (empty values, validator, API map, optional `toRequest`) and two thin pages using `usePagedList` / `useRecordForm` (pass `nameOf` if the record has no `displayName`).

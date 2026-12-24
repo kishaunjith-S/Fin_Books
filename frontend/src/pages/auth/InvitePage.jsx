@@ -73,7 +73,7 @@ export default function InvitePage() {
       <AuthCard title="Invitation">
         <Alert>{loadError}</Alert>
         <p className="mt-4 text-sm text-slate-600">Ask the person who invited you for a new link.</p>
-        <Link to="/login" className="mt-2 inline-block text-sm font-medium text-brand-600 hover:underline">Log in</Link>
+        <Link to="/login" className="link mt-2 inline-block text-sm font-medium">Log in</Link>
       </AuthCard>
     )
   }
@@ -115,7 +115,7 @@ export default function InvitePage() {
         )}
         <Alert>{error}</Alert>
         <button type="submit" disabled={submitting}
-          className="w-full rounded-md bg-brand-600 px-4 py-2 text-sm font-medium text-white hover:bg-brand-700 disabled:opacity-60">
+          className="btn btn-primary w-full">
           {submitting ? 'Joining…' : `Join ${invitation.organizationName}`}
         </button>
       </form>

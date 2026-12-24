@@ -17,7 +17,7 @@ import {
 import { ROLES, roleLabel } from '../../constants/roles'
 import { formatDate } from '../../utils/dates'
 
-const smallButton = 'rounded-md border border-slate-300 bg-white px-2.5 py-1 text-xs hover:bg-slate-50'
+const smallButton = 'btn btn-secondary px-2.5 py-1 text-xs'
 
 /** The people in this organization and their roles. Everyone can see it; admins can change it. */
 export default function TeamPage() {
@@ -77,7 +77,7 @@ export default function TeamPage() {
 
   return (
     <div className="max-w-4xl">
-      <h1 className="text-2xl font-semibold">Team</h1>
+      <h1 className="text-2xl font-semibold tracking-tight text-slate-900">Team</h1>
       <p className="mt-1 text-sm text-slate-500">
         {ROLES.map((role) => `${role.label}: ${role.description.toLowerCase()}`).join('. ')}.
       </p>
@@ -86,7 +86,7 @@ export default function TeamPage() {
       <Alert>{error}</Alert>
       {link && <LinkBox link={link} onClose={() => setLink(null)} />}
 
-      <table className="mt-5 w-full overflow-hidden rounded-lg border border-slate-200 bg-white text-left text-sm">
+      <table className="card mt-5 w-full overflow-hidden text-left text-sm">
         <thead className="bg-slate-50 text-slate-500">
           <tr>
             <th className={thClass}>Name</th>
@@ -131,7 +131,7 @@ export default function TeamPage() {
                     <button
                       type="button"
                       onClick={() => handleRemove(member)}
-                      className="rounded-md border border-red-200 bg-white px-2.5 py-1 text-xs text-red-700 hover:bg-red-50"
+                      className="btn btn-danger btn-sm text-xs"
                     >
                       {isMe ? 'Leave' : 'Remove'}
                     </button>
@@ -150,7 +150,7 @@ export default function TeamPage() {
           {invitations.length > 0 && (
             <section className="mt-6">
               <h2 className="font-medium">Open invitations</h2>
-              <ul className="mt-2 divide-y divide-slate-100 rounded-lg border border-slate-200 bg-white">
+              <ul className="card mt-2 divide-y divide-slate-100">
                 {invitations.map((invitation) => (
                   <li key={invitation.id} className="flex items-center gap-3 px-4 py-2.5 text-sm">
                     <span className="flex-1">
@@ -196,7 +196,7 @@ function InviteForm({ onInvite }) {
   }
 
   return (
-    <form onSubmit={submit} className="mt-6 rounded-lg border border-slate-200 bg-white p-5">
+    <form onSubmit={submit} className="card mt-6 p-5">
       <h2 className="font-medium">Invite someone</h2>
       <p className="mt-1 text-sm text-slate-500">
         You get a link to send them yourself (by email or chat). It works once, for 7 days.
@@ -216,7 +216,7 @@ function InviteForm({ onInvite }) {
             <option key={r.value} value={r.value}>{r.label}</option>
           ))}
         </select>
-        <button type="submit" className="shrink-0 rounded-md bg-brand-600 px-4 py-2 text-sm font-medium text-white hover:bg-brand-700">
+        <button type="submit" className="btn btn-primary shrink-0">
           Create link
         </button>
       </div>

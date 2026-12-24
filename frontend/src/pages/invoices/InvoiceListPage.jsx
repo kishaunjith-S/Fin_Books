@@ -45,7 +45,7 @@ export default function InvoiceListPage() {
 
       <Alert>{error}</Alert>
 
-      <div className="mt-4 overflow-x-auto rounded-lg border border-slate-200 bg-white">
+      <div className="card mt-4 overflow-x-auto">
         <table className="min-w-full text-left text-sm">
           <thead className="border-b border-slate-200 bg-slate-50 text-xs uppercase tracking-wide text-slate-500">
             <tr>
@@ -58,12 +58,12 @@ export default function InvoiceListPage() {
               <th className={`${thClass} text-right`}>Balance due</th>
             </tr>
           </thead>
-          <tbody className={loading ? 'opacity-50' : undefined}>
+          <tbody className={`transition-opacity duration-200 ${loading ? 'opacity-50' : ''}`}>
             {invoices.map((invoice) => (
-              <tr key={invoice.id} className="border-b border-slate-100 last:border-0 hover:bg-slate-50">
+              <tr key={invoice.id} className="border-b border-slate-100 last:border-0 transition-colors hover:bg-slate-50">
                 <td className={tdClass}>
                   {/* A draft has no number yet: numbers are given out only when issuing. */}
-                  <Link to={`/invoices/${invoice.id}`} className="font-medium text-brand-700 hover:underline">
+                  <Link to={`/invoices/${invoice.id}`} className="link font-medium">
                     {invoice.invoiceNumber ?? <span className="italic">Draft #{invoice.id}</span>}
                   </Link>
                 </td>
