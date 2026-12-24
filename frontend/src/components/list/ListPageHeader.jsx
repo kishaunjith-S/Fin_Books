@@ -1,3 +1,4 @@
+import { Plus } from 'lucide-react'
 import { Link, useLocation } from 'react-router'
 import { usePermissions } from '../../auth/authContext'
 import Alert from '../Alert'
@@ -10,13 +11,13 @@ export default function ListPageHeader({ title, newPath, newLabel }) {
   return (
     <>
       <div className="flex items-center justify-between">
-        <h1 className="text-2xl font-semibold">{title}</h1>
+        <h1 className="text-2xl font-semibold tracking-tight text-slate-900">{title}</h1>
         {canEdit && (
           <Link
             to={newPath}
-            className="rounded-md bg-brand-600 px-4 py-2 text-sm font-medium text-white hover:bg-brand-700"
+            className="btn btn-primary"
           >
-            {newLabel}
+            <Plus aria-hidden="true" className="size-4" /> {newLabel}
           </Link>
         )}
       </div>

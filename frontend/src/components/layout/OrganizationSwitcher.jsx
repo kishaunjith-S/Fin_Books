@@ -1,3 +1,4 @@
+import { Building2 } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { useNavigate } from 'react-router'
 import { listMyOrganizations } from '../../api/auth'
@@ -20,7 +21,12 @@ export default function OrganizationSwitcher() {
   }, [user.organizationId])
 
   if (organizations.length < 2) {
-    return <span className="text-sm font-medium text-slate-700">{user.organizationName}</span>
+    return (
+      <span className="flex min-w-0 items-center gap-2 text-sm font-semibold text-slate-800">
+        <Building2 aria-hidden="true" className="size-4 shrink-0 text-slate-400" />
+        <span className="truncate">{user.organizationName}</span>
+      </span>
+    )
   }
 
   async function handleChange(event) {
@@ -39,7 +45,7 @@ export default function OrganizationSwitcher() {
       onChange={handleChange}
       disabled={switching}
       aria-label="Organization"
-      className="rounded-md border border-slate-300 bg-white px-2 py-1 text-sm font-medium text-slate-700"
+      className="input w-auto max-w-xs py-1.5 font-medium"
     >
       {organizations.map((organization) => (
         <option key={organization.organizationId} value={organization.organizationId}>

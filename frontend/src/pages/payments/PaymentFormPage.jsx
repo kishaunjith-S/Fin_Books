@@ -156,7 +156,7 @@ export default function PaymentFormPage() {
 
   return (
     <div className="max-w-4xl">
-      <Link to="/payments" className="text-sm text-brand-600 hover:underline">
+      <Link to="/payments" className="link text-sm">
         ← Payments received
       </Link>
       <h1 className="mt-2 text-2xl font-semibold">Record payment</h1>
@@ -214,7 +214,7 @@ export default function PaymentFormPage() {
                   type="button"
                   onClick={fillOldestFirst}
                   disabled={!amountValid}
-                  className="rounded-md border border-slate-300 bg-white px-3 py-1.5 text-sm hover:bg-slate-50 disabled:opacity-40"
+                  className="btn btn-secondary btn-sm"
                 >
                   Apply oldest first
                 </button>
@@ -281,7 +281,7 @@ export default function PaymentFormPage() {
           <button
             type="submit"
             disabled={saving}
-            className="rounded-md bg-brand-600 px-4 py-2 text-sm font-medium text-white hover:bg-brand-700 disabled:opacity-50"
+            className="btn btn-primary"
           >
             {saving ? 'Saving…' : 'Record payment'}
           </button>

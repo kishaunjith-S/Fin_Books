@@ -38,7 +38,7 @@ export default function ActivityPage() {
   const { data, error } = result
   return (
     <div>
-      <h1 className="text-2xl font-semibold text-slate-900">Activity</h1>
+      <h1 className="text-2xl font-semibold tracking-tight text-slate-900">Activity</h1>
       <p className="mt-1 max-w-3xl text-sm text-slate-500">
         Every change that matters, who made it and when: invoices issued or voided, payments, expenses, journals,
         accounts, the team and the organization’s details. Nothing here can be edited.
@@ -46,7 +46,7 @@ export default function ActivityPage() {
       <Alert>{error}</Alert>
 
       {/* A feed, not a table: what happened comes first and wraps on a narrow screen. */}
-      <div className="mt-4 rounded-lg border border-slate-200 bg-white">
+      <div className="card mt-4">
         {result.page !== page && !error && <p className="px-4 py-3 text-sm text-slate-500">Loading…</p>}
         {result.page === page && data?.content.length === 0 && (
           <p className="px-4 py-6 text-center text-sm text-slate-500">No activity yet.</p>
@@ -58,7 +58,7 @@ export default function ActivityPage() {
               return (
                 <li key={event.id} className="px-4 py-3 text-sm">
                   <p className="text-slate-900">
-                    {to ? <Link to={to} className="text-blue-700 hover:underline">{event.summary}</Link> : event.summary}
+                    {to ? <Link to={to} className="link">{event.summary}</Link> : event.summary}
                   </p>
                   <p className="mt-0.5 text-xs text-slate-500">
                     {event.userName ?? 'A deleted user'} · {formatDateTime(event.createdAt)}

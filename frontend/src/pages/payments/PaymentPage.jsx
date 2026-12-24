@@ -7,6 +7,7 @@ import Alert from '../../components/Alert'
 import { PAYMENT_MODE_LABELS } from '../../constants/paymentModes'
 import { formatDate } from '../../utils/dates'
 import { formatRupees } from '../../utils/money'
+import { RecordSkeleton } from '../../components/Skeleton'
 
 /** /payments/:id: one payment and how it was split. Payments are not edited: delete and record again. */
 export default function PaymentPage() {
@@ -51,28 +52,28 @@ export default function PaymentPage() {
     return error ? (
       <div>
         <Alert>{error}</Alert>
-        <Link to="/payments" className="mt-4 inline-block text-sm text-brand-600 hover:underline">
+        <Link to="/payments" className="link mt-4 inline-block text-sm">
           Back to payments
         </Link>
       </div>
     ) : (
-      <p className="text-sm text-slate-500">Loading…</p>
+      <RecordSkeleton />
     )
   }
 
   return (
     <div className="max-w-3xl">
-      <Link to="/payments" className="text-sm text-brand-600 hover:underline">
+      <Link to="/payments" className="link text-sm">
         ← Payments received
       </Link>
       <div className="mt-2 flex items-center gap-3">
-        <h1 className="text-2xl font-semibold">Payment #{payment.id}</h1>
+        <h1 className="text-2xl font-semibold tracking-tight text-slate-900">Payment #{payment.id}</h1>
         {canEdit && (
           <button
             type="button"
             onClick={handleDelete}
             disabled={busy}
-            className="ml-auto rounded-md border border-red-200 bg-white px-3 py-2 text-sm text-red-700 hover:bg-red-50 disabled:opacity-50"
+            className="btn btn-danger btn-sm ml-auto"
           >
             Delete payment
           </button>
@@ -81,7 +82,7 @@ export default function PaymentPage() {
       <Alert kind="success">{flashMessage}</Alert>
       <Alert>{error}</Alert>
 
-      <section className="mt-5 rounded-lg border border-slate-200 bg-white p-5">
+      <section className="card mt-5 p-5">
         <dl className="grid gap-4 text-sm sm:grid-cols-3">
           <Fact label="Customer">{payment.customerName}</Fact>
           <Fact label="Amount received">
@@ -94,7 +95,7 @@ export default function PaymentPage() {
         </dl>
       </section>
 
-      <section className="mt-5 rounded-lg border border-slate-200 bg-white p-5">
+      <section className="card mt-5 p-5">
         <h2 className="mb-3 font-medium">Applied to</h2>
         <table className="min-w-full text-left text-sm">
           <thead className="border-b border-slate-200 text-xs uppercase tracking-wide text-slate-500">
@@ -109,7 +110,7 @@ export default function PaymentPage() {
             {payment.allocations.map((allocation) => (
               <tr key={allocation.invoiceId} className="border-b border-slate-100 last:border-0">
                 <td className="py-2 pr-3">
-                  <Link to={`/invoices/${allocation.invoiceId}`} className="font-medium text-brand-700 hover:underline">
+                  <Link to={`/invoices/${allocation.invoiceId}`} className="link font-medium">
                     {allocation.invoiceNumber}
                   </Link>
                 </td>

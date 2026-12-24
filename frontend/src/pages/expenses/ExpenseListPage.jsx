@@ -75,14 +75,14 @@ export default function ExpenseListPage() {
             className={filterSelectClass}
           />
         </label>
-        <Link to="/expenses/categories" className="ml-auto text-sm text-brand-600 hover:underline">
+        <Link to="/expenses/categories" className="link ml-auto text-sm">
           Manage categories
         </Link>
       </div>
 
       <Alert>{error}</Alert>
 
-      <div className="mt-4 overflow-x-auto rounded-lg border border-slate-200 bg-white">
+      <div className="card mt-4 overflow-x-auto">
         <table className="min-w-full text-left text-sm">
           <thead className="border-b border-slate-200 bg-slate-50 text-xs uppercase tracking-wide text-slate-500">
             <tr>
@@ -94,14 +94,14 @@ export default function ExpenseListPage() {
               <th className={`${thClass} text-right`}>Total</th>
             </tr>
           </thead>
-          <tbody className={loading ? 'opacity-50' : undefined}>
+          <tbody className={`transition-opacity duration-200 ${loading ? 'opacity-50' : ''}`}>
             {expenses.map((expense) => {
               const gst = Number(expense.cgstAmount) + Number(expense.sgstAmount) + Number(expense.igstAmount)
               return (
-                <tr key={expense.id} className="border-b border-slate-100 last:border-0 hover:bg-slate-50">
+                <tr key={expense.id} className="border-b border-slate-100 last:border-0 transition-colors hover:bg-slate-50">
                   <td className={`${tdClass} whitespace-nowrap`}>{formatDate(expense.expenseDate)}</td>
                   <td className={tdClass}>
-                    <Link to={`/expenses/${expense.id}`} className="font-medium text-brand-700 hover:underline">
+                    <Link to={`/expenses/${expense.id}`} className="link font-medium">
                       {expenseName(expense)}
                     </Link>
                   </td>

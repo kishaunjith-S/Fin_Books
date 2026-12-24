@@ -81,7 +81,7 @@ export default function JournalFormPage() {
 
   return (
     <div className="max-w-4xl">
-      <Link to="/journals" className="text-sm text-brand-600 hover:underline">← Manual journals</Link>
+      <Link to="/journals" className="link text-sm">← Manual journals</Link>
       <h1 className="mt-2 text-2xl font-semibold">New manual journal</h1>
       <p className="mt-1 text-sm text-slate-500">
         Opening balances, for example: debit Bank and Cash with what they held, credit Owner’s capital with the total.
@@ -89,7 +89,7 @@ export default function JournalFormPage() {
       <Alert>{error}</Alert>
 
       <form onSubmit={handleSubmit} noValidate className="mt-5 space-y-5">
-        <div className="grid gap-4 rounded-lg border border-slate-200 bg-white p-5 sm:grid-cols-[12rem_1fr]">
+        <div className="card grid gap-4 p-5 sm:grid-cols-[12rem_1fr]">
           <FormField label="Date" htmlFor="journal-date" required>
             <input id="journal-date" type="date" value={date} onChange={(e) => setDate(e.target.value)} className={inputClass} />
           </FormField>
@@ -99,7 +99,7 @@ export default function JournalFormPage() {
           </FormField>
         </div>
 
-        <div className="overflow-x-auto rounded-lg border border-slate-200 bg-white">
+        <div className="card overflow-x-auto">
           <table className="min-w-full text-sm">
             <thead className="bg-slate-50 text-slate-600">
               <tr>
@@ -147,7 +147,7 @@ export default function JournalFormPage() {
               <tr className="font-semibold">
                 <td className="px-3 py-2">
                   <button type="button" onClick={() => setLines((previous) => [...previous, emptyLine()])}
-                    disabled={lines.length >= 50} className="text-sm font-normal text-brand-600 hover:underline disabled:opacity-40">
+                    disabled={lines.length >= 50} className="link text-sm font-normal disabled:opacity-40">
                     + Add a line
                   </button>
                 </td>
@@ -171,7 +171,7 @@ export default function JournalFormPage() {
 
         <div className="flex items-center gap-3">
           <button type="submit" disabled={!ready || saving}
-            className="rounded-md bg-brand-600 px-4 py-2 text-sm font-medium text-white hover:bg-brand-700 disabled:opacity-50">
+            className="btn btn-primary">
             {saving ? 'Posting…' : 'Post journal'}
           </button>
           <Link to="/journals" className="rounded-md px-4 py-2 text-sm text-slate-600 hover:bg-slate-100">Cancel</Link>

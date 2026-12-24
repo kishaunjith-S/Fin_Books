@@ -22,6 +22,7 @@ Last updated: 2026-12-24
 | Done in Phase 9 | 9a: chart of accounts and journal entries (V14) with database guards, automatic posting from invoices, payments and expenses, reversals, existing records posted by the migration, chart of accounts and account ledger screens, trial balance. 9b: manual journals and their reversal, accounts people add (edit, deactivate), profit and loss and balance sheet from the ledger |
 | Phase 10 | **Production readiness: 10a, 10b and 10c done; 10d next** |
 | Done in Phase 10 | 10a: one Docker image (React app + API), `prod` profile, Actuator health checks, JSON logs with request ids, docker compose, tests on Testcontainers, CI builds the image. 10b: per-address rate limits on login, sign-up, refresh and invitations (429), CSP/HSTS/referrer/permissions headers, an append-only audit log with an admin Activity page, nightly clean-up of expired tokens and invitations. 10c: free public deployment at https://fin-books.onrender.com (Render + Neon), deploys only after CI passes, starts in about 70 s on 0.1 CPU, rate limit checked live behind Cloudflare |
+| UI redesign | **Done on branch `feat/ui-redesign`** ([ADR 016](decisions/016-themes-and-design-system.md)): light/dark/system themes, 6 accent colours, compact density, light or dark sidebar, collapsible grouped sidebar, quick-create menu, account menu, Appearance page, skeleton loading, dashboard cards with icons, split-screen login |
 | Exact next step | Phase 10d: performance (seed about 10k records, EXPLAIN ANALYZE, indexes, k6, frontend code splitting, a smaller image) |
 
 ## Roadmap
@@ -125,6 +126,12 @@ Last updated: 2026-12-24
 | 10c, live at https://fin-books.onrender.com: the rate limiter reads Cloudflare's `CF-Connecting-IP` on Render (`render.yaml`), because `X-Forwarded-For` names Cloudflare's changing edge servers; `CloudflareClientAddressTest` | Live: all 16 migrations ran on Neon (0 failed); HTTP redirects to HTTPS; HSTS, CSP and the other headers present; the API without a token 401; `/actuator/env` hidden; readiness UP. Before the fix 13 wrong logins in a row were never refused; the new test fails the same way without the setting (401 instead of 429) | `f03236d` |
 | 10c, checked live with a temporary probe (PR #1, removed again here): the app sees the visitor's own address behind Cloudflare and Render; 14 quick wrong logins → 429 from the 13th; a forged `CF-Connecting-IP` is refused by Cloudflare (403) and a forged `X-Forwarded-For` entry is ignored. My first live checks used only 11 requests, too few once each takes about 0.7 s and the bucket refills every 6 s | Backend 312/312 | (this commit) |
 
+## UI redesign (branch `feat/ui-redesign`)
+
+| Task | Verified by | Commit |
+|---|---|---|
+| [ADR 016](decisions/016-themes-and-design-system.md): theme variables and shared component classes in `index.css`; `theme/` (options, provider, context) and `public/theme-init.js`; Appearance page (`/settings/appearance`); grouped collapsible sidebar (icons only under 768 px), top bar with quick create, theme switch and account menu; `Menu` and `Skeleton` components; dashboard cards with icons and links; split-screen auth pages; theme-aware chart colours; table hover and loading fades; report pills in the accent colour | Frontend 140/140 (themeOptions 5, Appearance page 2 new; the 133 before kept passing unchanged), lint clean, build OK; chart palettes checked with the palette validator (light #257de0/#f47230 and dark #338ced/#e76624 on #111a2e: all checks pass); browser on a seeded local stack: dashboard, invoices, invoice, customer form, reports, Appearance, login in light and dark, violet accent, light sidebar, account menu, phone width (375 px) | (this branch) |
+
 ## Dependencies introduced
 
 | Where | Dependency | Why |
@@ -149,6 +156,8 @@ Last updated: 2026-12-24
 | frontend | react-router | URL → page routing, links, query-string state |
 | frontend | tailwindcss, @tailwindcss/vite (dev) | utility-class styling, generated at build time |
 | frontend | recharts | dashboard chart; loaded lazily, only by the dashboard |
+| frontend | lucide-react (ISC) | icons; only the ones used are bundled |
+| frontend | @fontsource-variable/inter (OFL) | the Inter font, served by the app itself |
 | frontend | vitest, jsdom, @testing-library/react, /dom, /user-event, /jest-dom (dev) | component and logic tests in a simulated browser |
 
 ## Known issues and technical debt
@@ -218,4 +227,4 @@ GitHub Actions ([.github/workflows/ci.yml](../.github/workflows/ci.yml)) runs th
 | Backend | `LazyStartupTest` | ✅ 1/1 passing |
 | Backend | `CloudflareClientAddressTest` | ✅ 1/1 passing |
 | **Backend total** | | **✅ 312/312** |
-| Frontend | validation, Pagination, vendor list/form, item form logic, item list/form, invoice form logic, invoice list, invoice editor and view, PDF download, payment form logic, record payment, payment view, expense form logic, expense form, expense categories, API client token refresh, sign-up form logic, login and route guard, auth provider, team page, invite page, role visibility, organization switcher, report periods, CSV, dashboard, reports page, chart of accounts, account ledger, manual journals (`npm test`) | ✅ 127/127 passing |
+| Frontend | validation, Pagination, vendor list/form, item form logic, item list/form, invoice form logic, invoice list, invoice editor and view, PDF download, payment form logic, record payment, payment view, expense form logic, expense form, expense categories, API client token refresh, sign-up form logic, login and route guard, auth provider, team page, invite page, role visibility, organization switcher, report periods, CSV, dashboard, reports page, chart of accounts, account ledger, manual journals, theme options, Appearance page (`npm test`) | ✅ 140/140 passing |

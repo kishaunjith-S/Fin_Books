@@ -8,6 +8,7 @@ import { sourceLink } from '../../constants/accountTypes'
 import { formatDate } from '../../utils/dates'
 import { formatRupees } from '../../utils/money'
 import { ENTRY_KIND_LABELS } from './journalKinds'
+import { RecordSkeleton } from '../../components/Skeleton'
 
 /** /journals/:id: one journal entry (manual or not) with its lines; a manual one can be reversed. */
 export default function JournalPage() {
@@ -43,7 +44,7 @@ export default function JournalPage() {
 
   const { journal, error } = result
   if (error) return <div><Alert>{error}</Alert><BackLink /></div>
-  if (result.id !== id || !journal) return <p className="text-sm text-slate-500">Loading…</p>
+  if (result.id !== id || !journal) return <RecordSkeleton />
 
   const record = journal.sourceId && sourceLink({ kind: journal.kind, sourceId: journal.sourceId,
     reversed: Boolean(journal.reversedByEntryId), entryId: journal.id })
@@ -51,31 +52,31 @@ export default function JournalPage() {
     <div className="max-w-3xl">
       <BackLink />
       <div className="mt-2 flex flex-wrap items-center gap-3">
-        <h1 className="text-2xl font-semibold">{journal.description}</h1>
+        <h1 className="text-2xl font-semibold tracking-tight text-slate-900">{journal.description}</h1>
         <span className="rounded-full bg-slate-100 px-2 py-0.5 text-xs font-medium text-slate-600">
           {ENTRY_KIND_LABELS[journal.kind]}
         </span>
       </div>
       <p className="mt-1 text-sm text-slate-500">
         Entry {journal.id}, dated {formatDate(journal.date)}.
-        {record && <> <Link to={record} className="text-brand-600 hover:underline">Open the record</Link>.</>}
+        {record && <> <Link to={record} className="link">Open the record</Link>.</>}
       </p>
       {journal.reversesEntryId && (
         <p className="mt-2 text-sm">
-          Reverses <Link to={`/journals/${journal.reversesEntryId}`} className="text-brand-600 hover:underline">
+          Reverses <Link to={`/journals/${journal.reversesEntryId}`} className="link">
             entry {journal.reversesEntryId}</Link>.
         </p>
       )}
       {journal.reversedByEntryId && (
         <p className="mt-2 text-sm">
-          Reversed by <Link to={`/journals/${journal.reversedByEntryId}`} className="text-brand-600 hover:underline">
+          Reversed by <Link to={`/journals/${journal.reversedByEntryId}`} className="link">
             entry {journal.reversedByEntryId}</Link>.
         </p>
       )}
       <Alert kind="success">{flashMessage}</Alert>
       <Alert>{actionError}</Alert>
 
-      <div className="mt-4 overflow-hidden rounded-lg border border-slate-200 bg-white">
+      <div className="card mt-4 overflow-hidden">
         <table className="min-w-full text-sm">
           <thead className="bg-slate-50 text-slate-600">
             <tr>
@@ -88,7 +89,7 @@ export default function JournalPage() {
             {journal.lines.map((line, index) => (
               <tr key={index}>
                 <td className="px-4 py-2">
-                  <Link to={`/accounts/${line.accountId}`} className="text-blue-700 hover:underline">
+                  <Link to={`/accounts/${line.accountId}`} className="link">
                     {line.accountCode} {line.accountName}
                   </Link>
                 </td>
@@ -109,7 +110,7 @@ export default function JournalPage() {
 
       {canEdit && journal.kind === 'MANUAL' && !journal.reversedByEntryId && (
         <button type="button" onClick={handleReverse} disabled={reversing}
-          className="mt-4 rounded-md border border-red-200 bg-white px-3 py-2 text-sm text-red-700 hover:bg-red-50 disabled:opacity-50">
+          className="btn btn-danger btn-sm mt-4">
           {reversing ? 'Reversing…' : 'Reverse this journal'}
         </button>
       )}
@@ -118,5 +119,5 @@ export default function JournalPage() {
 }
 
 function BackLink() {
-  return <Link to="/journals" className="text-sm text-brand-600 hover:underline">← Manual journals</Link>
+  return <Link to="/journals" className="link text-sm">← Manual journals</Link>
 }

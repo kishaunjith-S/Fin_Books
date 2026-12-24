@@ -9,6 +9,7 @@ import { presetPeriods } from '../../utils/periods'
 import { saveFile } from '../../utils/saveFile'
 import { REPORTS, findReport } from './reportDefinitions'
 import ReportTable from './ReportTable'
+import { TableSkeleton } from '../../components/Skeleton'
 
 /**
  * /reports?report=gst-summary&from=2026-04-01&to=2027-03-31
@@ -55,14 +56,14 @@ export default function ReportsPage() {
 
   return (
     <div>
-      <h1 className="text-2xl font-semibold">Reports</h1>
+      <h1 className="text-2xl font-semibold tracking-tight text-slate-900">Reports</h1>
 
       <nav aria-label="Reports" className="mt-4 flex flex-wrap gap-2">
         {REPORTS.map((r) => (
           <Link key={r.key} to={`?${new URLSearchParams({ ...Object.fromEntries(searchParams), report: r.key })}`}
             aria-current={r.key === report.key ? 'page' : undefined}
-            className={`rounded-full px-3 py-1 text-sm ${r.key === report.key
-              ? 'bg-slate-900 text-white' : 'bg-white text-slate-700 ring-1 ring-slate-200 hover:bg-slate-50'}`}>
+            className={`rounded-full px-3.5 py-1.5 text-sm font-medium transition duration-150 ${r.key === report.key
+              ? 'bg-brand-600 text-white shadow-sm' : 'bg-surface text-slate-700 ring-1 ring-slate-200 hover:bg-slate-50 hover:ring-slate-300'}`}>
             {r.title}
           </Link>
         ))}
@@ -75,7 +76,7 @@ export default function ReportsPage() {
             <p className="mt-1 max-w-2xl text-sm text-slate-500">{report.description}</p>
           </div>
           <button type="button" onClick={exportCsv} disabled={!table}
-            className="rounded-md bg-white px-3 py-2 text-sm font-medium ring-1 ring-slate-300 hover:bg-slate-50 disabled:opacity-50">
+            className="rounded-md bg-surface px-3 py-2 text-sm font-medium ring-1 ring-slate-300 hover:bg-slate-50 disabled:opacity-50">
             Export CSV
           </button>
         </div>
@@ -83,7 +84,7 @@ export default function ReportsPage() {
         {report.dates === 'asOf' && (
           <label className="mt-4 flex w-fit flex-col gap-1 text-sm">
             <span className="text-slate-600">As of</span>
-            <input type="date" value={asOf} className="rounded-md border border-slate-300 px-2 py-1"
+            <input type="date" value={asOf} className="input w-auto px-2 py-1"
               onChange={(event) => event.target.value && choose({ asOf: event.target.value })} />
           </label>
         )}
@@ -91,7 +92,7 @@ export default function ReportsPage() {
           <div className="mt-4 flex flex-wrap items-end gap-3 text-sm">
             <label className="flex flex-col gap-1">
               <span className="text-slate-600">Period</span>
-              <select value={presetKey} className="rounded-md border border-slate-300 px-2 py-1.5"
+              <select value={presetKey} className="input w-auto px-2 py-1.5"
                 onChange={(event) => {
                   const preset = presets.find((p) => p.key === event.target.value)
                   if (preset) choose({ from: preset.from, to: preset.to })
@@ -102,12 +103,12 @@ export default function ReportsPage() {
             </label>
             <label className="flex flex-col gap-1">
               <span className="text-slate-600">From</span>
-              <input type="date" value={from} max={to} className="rounded-md border border-slate-300 px-2 py-1"
+              <input type="date" value={from} max={to} className="input w-auto px-2 py-1"
                 onChange={(event) => event.target.value && choose({ from: event.target.value })} />
             </label>
             <label className="flex flex-col gap-1">
               <span className="text-slate-600">To</span>
-              <input type="date" value={to} min={from} className="rounded-md border border-slate-300 px-2 py-1"
+              <input type="date" value={to} min={from} className="input w-auto px-2 py-1"
                 onChange={(event) => event.target.value && choose({ to: event.target.value })} />
             </label>
           </div>
@@ -116,7 +117,7 @@ export default function ReportsPage() {
           <p className="mt-4 text-sm text-slate-600">As of today, {formatDate(result.data.asOf)}.</p>
         )}
 
-        {loading && <p className="mt-4 text-sm text-slate-500">Loading…</p>}
+        {loading && <TableSkeleton rows={8} />}
         {!loading && <Alert>{result.error}</Alert>}
         {table && <ReportTable table={table} />}
       </section>

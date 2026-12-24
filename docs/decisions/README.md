@@ -19,3 +19,4 @@ One short file per significant decision: the context, what we chose, and what it
 | [013](013-one-image-production-profile.md) | One Docker image serving pages and API, a production profile, tests on Testcontainers | Accepted |
 | [014](014-rate-limits-headers-audit-log.md) | Per-address rate limits, CSP and HSTS, an append-only audit log, nightly clean-up | Accepted |
 | [015](015-free-deployment-render-neon.md) | Free deployment on Render and Neon, fast starts on 0.1 CPU (CDS) | Accepted |
+| [016](016-themes-and-design-system.md) | Themes (light/dark, accent, density, sidebar) as CSS variables; shared button, input and card classes | Accepted |

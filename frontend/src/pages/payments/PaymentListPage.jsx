@@ -44,7 +44,7 @@ export default function PaymentListPage() {
 
       <Alert>{error}</Alert>
 
-      <div className="mt-4 overflow-x-auto rounded-lg border border-slate-200 bg-white">
+      <div className="card mt-4 overflow-x-auto">
         <table className="min-w-full text-left text-sm">
           <thead className="border-b border-slate-200 bg-slate-50 text-xs uppercase tracking-wide text-slate-500">
             <tr>
@@ -56,11 +56,11 @@ export default function PaymentListPage() {
               <th className={`${thClass} text-right`}>Amount</th>
             </tr>
           </thead>
-          <tbody className={loading ? 'opacity-50' : undefined}>
+          <tbody className={`transition-opacity duration-200 ${loading ? 'opacity-50' : ''}`}>
             {payments.map((payment) => (
-              <tr key={payment.id} className="border-b border-slate-100 last:border-0 hover:bg-slate-50">
+              <tr key={payment.id} className="border-b border-slate-100 last:border-0 transition-colors hover:bg-slate-50">
                 <td className={tdClass}>
-                  <Link to={`/payments/${payment.id}`} className="font-medium text-brand-700 hover:underline">
+                  <Link to={`/payments/${payment.id}`} className="link font-medium">
                     Payment #{payment.id}
                   </Link>
                 </td>

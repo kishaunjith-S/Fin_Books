@@ -49,6 +49,11 @@ Small businesses in India need three things from their accounts: invoices that g
 - A chart of accounts you can extend, and a ledger for every account
 - **Trial balance, profit and loss and balance sheet** read from the ledger
 
+### 🎨 Make it yours
+- **Light and dark mode**, or follow your device
+- Six accent colours, a compact layout for long lists, and a dark or light sidebar that folds away to icons
+- Quick-create menu for invoices, payments, customers, items, expenses and journals from any page
+
 ### 📊 Dashboard and reports
 - A dashboard with receivables, overdue invoices, this month's sales, money in and expenses, profit for the financial year and a 12-month chart
 - Reports: profit and loss, receivables aging, sales by customer, sales by item and GST summary, each for any period and exportable to **CSV**
@@ -74,7 +79,7 @@ Small businesses in India need three things from their accounts: invoices that g
 
 | | |
 |---|---|
-| **Tested** | 312 backend tests on a real PostgreSQL (Testcontainers) and 133 frontend tests; key logic checked with mutation testing |
+| **Tested** | 312 backend tests on a real PostgreSQL (Testcontainers) and 140 frontend tests; key logic checked with mutation testing |
 | **Continuous integration** | Every push and pull request runs the tests, lint, a production build, a secrets check and the Docker image build on GitHub Actions |
 | **Continuous delivery** | Render deploys `main` automatically, but only after every check has passed |
 | **Safe database changes** | Versioned Flyway migrations, plus database-level guards so the books cannot be unbalanced |

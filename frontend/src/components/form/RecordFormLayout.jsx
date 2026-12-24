@@ -2,6 +2,7 @@ import { Link } from 'react-router'
 import { usePermissions } from '../../auth/authContext'
 import Alert from '../Alert'
 import StatusBadge from '../StatusBadge'
+import { RecordSkeleton } from '../Skeleton'
 
 /**
  * The frame shared by create/edit pages: back link, title with status, error banner,
@@ -19,21 +20,21 @@ export default function RecordFormLayout({
     return (
       <div>
         <Alert>{loadError}</Alert>
-        <Link to={listPath} className="mt-4 inline-block text-sm text-brand-600 hover:underline">
+        <Link to={listPath} className="link mt-4 inline-block text-sm">
           Back to {listLabel.toLowerCase()}
         </Link>
       </div>
     )
   }
-  if (loading) return <p className="text-sm text-slate-500">Loading…</p>
+  if (loading) return <RecordSkeleton />
 
   return (
     <div className="max-w-3xl">
-      <Link to={listPath} className="text-sm text-brand-600 hover:underline">
+      <Link to={listPath} className="link text-sm">
         ← {listLabel}
       </Link>
       <div className="mt-2 flex items-center gap-3">
-        <h1 className="text-2xl font-semibold">{isEdit ? form.recordName : newTitle}</h1>
+        <h1 className="text-2xl font-semibold tracking-tight text-slate-900">{isEdit ? form.recordName : newTitle}</h1>
         {isEdit && hasStatus && <StatusBadge active={record.active} />}
       </div>
 
@@ -52,7 +53,7 @@ export default function RecordFormLayout({
           <button
             type="submit"
             disabled={saving}
-            className="rounded-md bg-brand-600 px-4 py-2 text-sm font-medium text-white hover:bg-brand-700 disabled:opacity-50"
+            className="btn btn-primary"
           >
             {saving ? 'Saving…' : isEdit ? 'Save changes' : createLabel}
           </button>
@@ -66,7 +67,7 @@ export default function RecordFormLayout({
                 <button
                   type="button"
                   onClick={toggleActive}
-                  className="rounded-md border border-slate-300 bg-white px-3 py-2 text-sm hover:bg-slate-50"
+                  className="btn btn-secondary btn-sm"
                 >
                   {record.active ? 'Mark as inactive' : 'Mark as active'}
                 </button>
@@ -74,7 +75,7 @@ export default function RecordFormLayout({
               <button
                 type="button"
                 onClick={remove}
-                className="rounded-md border border-red-200 bg-white px-3 py-2 text-sm text-red-700 hover:bg-red-50"
+                className="btn btn-danger btn-sm"
               >
                 Delete
               </button>
@@ -90,7 +91,7 @@ export default function RecordFormLayout({
 /** A white card with a heading, used for each group of fields. */
 export function FormSection({ title, children }) {
   return (
-    <section className="rounded-lg border border-slate-200 bg-white p-5">
+    <section className="card p-5">
       <h2 className="mb-4 font-medium">{title}</h2>
       {children}
     </section>

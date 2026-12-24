@@ -7,6 +7,7 @@ import { sourceLink } from '../../constants/accountTypes'
 import { formatDate } from '../../utils/dates'
 import { formatRupees } from '../../utils/money'
 import { presetPeriods } from '../../utils/periods'
+import { TableSkeleton } from '../../components/Skeleton'
 
 /** /accounts/:id?from=&to= — one account's lines in a period, with the balance after each. */
 export default function AccountLedgerPage() {
@@ -40,7 +41,7 @@ export default function AccountLedgerPage() {
 
   return (
     <div>
-      <Link to="/accounts" className="text-sm text-blue-700 hover:underline">← Chart of accounts</Link>
+      <Link to="/accounts" className="link text-sm">← Chart of accounts</Link>
       <h1 className="mt-2 text-2xl font-semibold">
         {data ? `${data.account.code} ${data.account.name}` : 'Account'}
       </h1>
@@ -48,7 +49,7 @@ export default function AccountLedgerPage() {
       <div className="mt-4 flex flex-wrap items-end gap-3 text-sm">
         <label className="flex flex-col gap-1">
           <span className="text-slate-600">Period</span>
-          <select value={presetKey} className="rounded-md border border-slate-300 px-2 py-1.5"
+          <select value={presetKey} className="input w-auto px-2 py-1.5"
             onChange={(event) => {
               const preset = presets.find((p) => p.key === event.target.value)
               if (preset) choose({ from: preset.from, to: preset.to })
@@ -59,21 +60,21 @@ export default function AccountLedgerPage() {
         </label>
         <label className="flex flex-col gap-1">
           <span className="text-slate-600">From</span>
-          <input type="date" value={from} max={to} className="rounded-md border border-slate-300 px-2 py-1"
+          <input type="date" value={from} max={to} className="input w-auto px-2 py-1"
             onChange={(event) => event.target.value && choose({ from: event.target.value })} />
         </label>
         <label className="flex flex-col gap-1">
           <span className="text-slate-600">To</span>
-          <input type="date" value={to} min={from} className="rounded-md border border-slate-300 px-2 py-1"
+          <input type="date" value={to} min={from} className="input w-auto px-2 py-1"
             onChange={(event) => event.target.value && choose({ to: event.target.value })} />
         </label>
       </div>
 
-      {loading && <p className="mt-4 text-sm text-slate-500">Loading…</p>}
+      {loading && <TableSkeleton />}
       {!loading && <Alert>{result.error}</Alert>}
 
       {data && (
-        <div className="mt-4 overflow-x-auto rounded-lg border border-slate-200 bg-white">
+        <div className="card mt-4 overflow-x-auto">
           <table className="min-w-full text-sm">
             <thead className="bg-slate-50 text-slate-600">
               <tr>
@@ -96,7 +97,7 @@ export default function AccountLedgerPage() {
                   <tr key={`${line.entryId}-${index}`}>
                     <td className="whitespace-nowrap px-4 py-2">{formatDate(line.date)}</td>
                     <td className="px-4 py-2">
-                      {link ? <Link to={link} className="text-blue-700 hover:underline">{line.description}</Link>
+                      {link ? <Link to={link} className="link">{line.description}</Link>
                         : line.description}
                       {line.reversed && <span className="ml-2 text-xs text-slate-400">reversed</span>}
                     </td>

@@ -1,10 +1,216 @@
 /* Tailwind v4: one import brings in the reset ("preflight") and every utility class. */
 @import "tailwindcss";
+/* Inter, bundled with the app (the CSP allows fonts from our own address only). */
+@import "@fontsource-variable/inter";
 
-/* Project-wide design tokens. Usable as classes, e.g. bg-brand-600, text-brand-700. */
+/*
+ * THEMES (ADR 016). The look is driven by attributes on <html>, set by ThemeProvider and, before
+ * React starts, by public/theme-init.js so the page never flashes the wrong theme:
+ *   data-theme="light" | "dark"       data-accent="blue" | "indigo" | "violet" | "teal" | "emerald" | "rose"
+ *   data-density="comfortable" | "compact"     data-sidebar="dark" | "light"
+ * Pages keep ordinary Tailwind classes (bg-slate-50, text-slate-600, bg-brand-600 ...). Those
+ * classes read CSS variables, so dark mode re-points the slate scale and the accent re-points
+ * the brand scale: every page follows without its own dark: classes.
+ */
+@custom-variant dark (&:where([data-theme=dark], [data-theme=dark] *));
+
 @theme {
-  --color-brand-50: #eff6ff;
-  --color-brand-100: #dbeafe;
-  --color-brand-600: #2563eb;
-  --color-brand-700: #1d4ed8;
+  --font-sans: "Inter Variable", ui-sans-serif, system-ui, "Segoe UI", sans-serif;
+
+  --color-brand-50: var(--accent-50);
+  --color-brand-100: var(--accent-100);
+  --color-brand-200: var(--accent-200);
+  --color-brand-300: var(--accent-300);
+  --color-brand-400: var(--accent-400);
+  --color-brand-500: var(--accent-500);
+  --color-brand-600: var(--accent-600);
+  --color-brand-700: var(--accent-700);
+  --color-brand-800: var(--accent-800);
+  --color-brand-900: var(--accent-900);
+
+  /* Cards, inputs, menus (white in light mode). */
+  --color-surface: var(--surface);
+  /* Links and accent-coloured text: darker in light mode, lighter in dark mode, for contrast. */
+  --color-link: var(--link);
+  --color-link-hover: var(--link-hover);
+
+  --animate-fade-in: fade-in 180ms ease-out both;
+  --animate-pop-in: pop-in 140ms ease-out both;
+  --animate-shimmer: shimmer 1.4s linear infinite;
+}
+
+@keyframes fade-in { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: none; } }
+@keyframes pop-in { from { opacity: 0; transform: scale(0.97) translateY(-4px); } to { opacity: 1; transform: none; } }
+@keyframes shimmer { from { background-position: 200% 0; } to { background-position: -200% 0; } }
+
+/* ---------- Accents: Tailwind's own palettes ---------- */
+:root, [data-accent=blue] {
+  --accent-50: #eff6ff; --accent-100: #dbeafe; --accent-200: #bfdbfe; --accent-300: #93c5fd; --accent-400: #60a5fa;
+  --accent-500: #3b82f6; --accent-600: #2563eb; --accent-700: #1d4ed8; --accent-800: #1e40af; --accent-900: #1e3a8a;
+}
+[data-accent=indigo] {
+  --accent-50: #eef2ff; --accent-100: #e0e7ff; --accent-200: #c7d2fe; --accent-300: #a5b4fc; --accent-400: #818cf8;
+  --accent-500: #6366f1; --accent-600: #4f46e5; --accent-700: #4338ca; --accent-800: #3730a3; --accent-900: #312e81;
+}
+[data-accent=violet] {
+  --accent-50: #f5f3ff; --accent-100: #ede9fe; --accent-200: #ddd6fe; --accent-300: #c4b5fd; --accent-400: #a78bfa;
+  --accent-500: #8b5cf6; --accent-600: #7c3aed; --accent-700: #6d28d9; --accent-800: #5b21b6; --accent-900: #4c1d95;
+}
+[data-accent=teal] {
+  --accent-50: #f0fdfa; --accent-100: #ccfbf1; --accent-200: #99f6e4; --accent-300: #5eead4; --accent-400: #2dd4bf;
+  --accent-500: #14b8a6; --accent-600: #0d9488; --accent-700: #0f766e; --accent-800: #115e59; --accent-900: #134e4a;
+}
+[data-accent=emerald] {
+  --accent-50: #ecfdf5; --accent-100: #d1fae5; --accent-200: #a7f3d0; --accent-300: #6ee7b7; --accent-400: #34d399;
+  --accent-500: #10b981; --accent-600: #059669; --accent-700: #047857; --accent-800: #065f46; --accent-900: #064e3b;
+}
+[data-accent=rose] {
+  --accent-50: #fff1f2; --accent-100: #ffe4e6; --accent-200: #fecdd3; --accent-300: #fda4af; --accent-400: #fb7185;
+  --accent-500: #f43f5e; --accent-600: #e11d48; --accent-700: #be123c; --accent-800: #9f1239; --accent-900: #881337;
+}
+
+/* ---------- Light mode (the default) ---------- */
+:root {
+  color-scheme: light;
+  --surface: #ffffff;
+  --link: var(--accent-700);
+  --link-hover: var(--accent-800);
+  --shadow-color: 15 23 42;
+
+  /* Sidebar, dark style (the default). */
+  --sidebar-bg: #0f172a;
+  --sidebar-border: #1e293b;
+  --sidebar-text: #cbd5e1;
+  --sidebar-muted: #64748b;
+  --sidebar-hover: #1e293b;
+  --sidebar-active-bg: rgb(255 255 255 / 0.08);
+  --sidebar-active-text: #ffffff;
+  --sidebar-brand: #ffffff;
+
+  /* The chart: slots 1 and 2 of the charting palette (blue, orange), checked as a pair. */
+  --chart-sales: #257de0;
+  --chart-expenses: #f47230;
+  --chart-grid: #e2e8f0;
+  --chart-axis: #cbd5e1;
+  --chart-tick: #64748b;
+  --chart-text: #334155;
+  --chart-cursor: #f1f5f9;
+}
+[data-sidebar=light] {
+  --sidebar-bg: var(--surface);
+  --sidebar-border: var(--color-slate-200);
+  --sidebar-text: var(--color-slate-600);
+  --sidebar-muted: var(--color-slate-400);
+  --sidebar-hover: var(--color-slate-100);
+  --sidebar-active-bg: var(--color-brand-50);
+  --sidebar-active-text: var(--link);
+  --sidebar-brand: var(--color-slate-900);
+}
+
+/* ---------- Dark mode: re-point the greys and the tints; print always uses light ---------- */
+@media screen {
+  [data-theme=dark] {
+    color-scheme: dark;
+    --surface: #111a2e;
+    --link: var(--accent-300);
+    --link-hover: var(--accent-200);
+    --shadow-color: 0 0 0;
+
+    --color-slate-50: #0a1120;
+    --color-slate-100: #1a2438;
+    --color-slate-200: #243049;
+    --color-slate-300: #34425d;
+    --color-slate-400: #6b7a93;
+    --color-slate-500: #94a3b8;
+    --color-slate-600: #a9b5c7;
+    --color-slate-700: #cbd5e1;
+    --color-slate-800: #e2e8f0;
+    --color-slate-900: #f1f5f9;
+
+    --color-red-50: #2a1218; --color-red-100: #3b1720; --color-red-200: #6b2330;
+    --color-red-500: #f87171; --color-red-600: #f87171; --color-red-700: #fca5a5;
+    --color-emerald-50: #0b2a22; --color-emerald-100: #0f3a2e; --color-emerald-200: #14532d;
+    --color-emerald-700: #6ee7b7; --color-emerald-800: #a7f3d0; --color-emerald-900: #d1fae5;
+    --color-amber-50: #2d220c; --color-amber-700: #fcd34d;
+    --color-sky-50: #0c2538; --color-sky-700: #7dd3fc;
+    --color-blue-700: var(--link);
+    /* Accent tints: mixed into the dark surface instead of the pale light-mode steps. */
+    --color-brand-50: color-mix(in oklab, var(--accent-500) 14%, #111a2e);
+    --color-brand-100: color-mix(in oklab, var(--accent-500) 24%, #111a2e);
+    --color-brand-200: color-mix(in oklab, var(--accent-500) 38%, #111a2e);
+
+    --sidebar-bg: #0b1324;
+    --sidebar-border: #1a2438;
+
+    /* Dark steps of the same two chart hues, checked on the dark surface. */
+    --chart-sales: #338ced;
+    --chart-expenses: #e76624;
+    --chart-grid: #243049;
+    --chart-axis: #34425d;
+    --chart-tick: #94a3b8;
+    --chart-text: #cbd5e1;
+    --chart-cursor: #1a2438;
+  }
+  [data-theme=dark][data-sidebar=light] {
+    --sidebar-bg: var(--surface);
+    --sidebar-border: #243049;
+  }
+}
+
+/* ---------- Compact density: tighter spacing everywhere ---------- */
+[data-density=compact] { --spacing: 0.21rem; }
+
+/* ---------- Base ---------- */
+@layer base {
+  html { -webkit-font-smoothing: antialiased; font-feature-settings: "cv11", "ss01"; }
+  body { @apply bg-slate-50 text-slate-800; }
+  /* A visible keyboard focus ring in the accent colour, everywhere. */
+  :focus-visible { outline: 2px solid var(--accent-500); outline-offset: 2px; }
+  ::selection { background: var(--accent-200); color: var(--color-slate-900); }
+}
+
+/* ---------- Shared building blocks ---------- */
+@layer components {
+  .btn {
+    @apply inline-flex items-center justify-center gap-2 rounded-lg px-4 py-2 text-sm font-medium
+      transition duration-150 ease-out active:scale-[0.98] disabled:pointer-events-none disabled:opacity-50;
+  }
+  .btn-sm { @apply px-3 py-1.5; }
+  .btn-primary { @apply bg-brand-600 text-white shadow-sm hover:bg-brand-700 hover:shadow; }
+  [data-theme=dark] .btn-primary:hover { background-color: var(--accent-500); }
+  .btn-success { @apply bg-emerald-600 text-white shadow-sm hover:bg-emerald-500; }
+  .btn-secondary { @apply border border-slate-300 bg-surface text-slate-700 shadow-sm hover:bg-slate-50 hover:border-slate-400; }
+  .btn-danger { @apply border border-red-200 bg-surface text-red-700 hover:bg-red-50; }
+  .btn-ghost { @apply text-slate-600 hover:bg-slate-100 hover:text-slate-900; }
+
+  .input {
+    @apply w-full rounded-lg border border-slate-300 bg-surface px-3 py-2 text-sm text-slate-800 shadow-xs
+      transition duration-150 placeholder:text-slate-400
+      focus:border-brand-500 focus:outline-none focus:ring-4 focus:ring-brand-500/15
+      aria-[invalid=true]:border-red-500 aria-[invalid=true]:focus:ring-red-500/15;
+  }
+
+  .card {
+    @apply rounded-xl border border-slate-200 bg-surface;
+    box-shadow: 0 1px 2px rgb(var(--shadow-color) / 0.04), 0 1px 3px rgb(var(--shadow-color) / 0.04);
+  }
+  .card-hover { @apply transition duration-200 hover:-translate-y-0.5 hover:border-slate-300; }
+  .card-hover:hover { box-shadow: 0 8px 24px -8px rgb(var(--shadow-color) / 0.15); }
+
+  .link { @apply text-link transition-colors hover:text-link-hover hover:underline; }
+
+  /* Placeholder bars while data loads (see components/Skeleton.jsx). */
+  .skeleton {
+    @apply rounded-md;
+    background: linear-gradient(90deg, var(--color-slate-100) 25%, var(--color-slate-200) 37%, var(--color-slate-100) 63%);
+    background-size: 400% 100%;
+    animation: var(--animate-shimmer);
+  }
+}
+
+/* People who asked their system for less motion get none. */
+@media print { .card { box-shadow: none; } }
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation-duration: 0.01ms !important; animation-iteration-count: 1 !important; transition-duration: 0.01ms !important; }
 }

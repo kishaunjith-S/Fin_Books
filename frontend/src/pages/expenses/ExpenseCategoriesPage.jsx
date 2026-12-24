@@ -13,7 +13,7 @@ import Alert from '../../components/Alert'
 import { inputClass } from '../../components/form/FormField'
 import StatusBadge from '../../components/StatusBadge'
 
-const buttonClass = 'rounded-md border border-slate-300 bg-white px-2.5 py-1 text-xs hover:bg-slate-50'
+const buttonClass = 'btn btn-secondary px-2.5 py-1 text-xs'
 
 /** /expenses/categories: add, rename, deactivate and delete expense categories. */
 export default function ExpenseCategoriesPage() {
@@ -88,7 +88,7 @@ export default function ExpenseCategoriesPage() {
 
   return (
     <div className="max-w-2xl">
-      <Link to="/expenses" className="text-sm text-brand-600 hover:underline">
+      <Link to="/expenses" className="link text-sm">
         ← Expenses
       </Link>
       <h1 className="mt-2 text-2xl font-semibold">Expense categories</h1>
@@ -111,14 +111,14 @@ export default function ExpenseCategoriesPage() {
         />
         <button
           type="submit"
-          className="shrink-0 rounded-md bg-brand-600 px-4 py-2 text-sm font-medium text-white hover:bg-brand-700"
+          className="btn btn-primary shrink-0"
         >
           Add
         </button>
       </form>
       )}
 
-      <ul className="mt-4 divide-y divide-slate-100 rounded-lg border border-slate-200 bg-white">
+      <ul className="card mt-4 divide-y divide-slate-100">
         {categories === null && !error && <li className="px-4 py-3 text-sm text-slate-500">Loading…</li>}
         {categories?.map((category) => (
           <li key={category.id} className="flex items-center gap-3 px-4 py-2.5 text-sm">
@@ -151,7 +151,7 @@ export default function ExpenseCategoriesPage() {
                   type="button"
                   onClick={() => remove(category)}
                   aria-label={`Delete ${category.name}`}
-                  className="rounded-md border border-red-200 bg-white px-2.5 py-1 text-xs text-red-700 hover:bg-red-50"
+                  className="btn btn-danger btn-sm text-xs"
                 >
                   Delete
                 </button>
