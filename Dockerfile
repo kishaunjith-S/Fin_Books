@@ -21,7 +21,7 @@ ARG SENTRY_DSN=""
 RUN VITE_SENTRY_DSN="$SENTRY_DSN" npm run build
 
 # --- 2. Build the Spring Boot jar, with the React files inside it ---
-FROM eclipse-temurin:21-jdk AS backend
+FROM eclipse-temurin:25-jdk AS backend
 WORKDIR /app/backend
 COPY backend/mvnw backend/pom.xml ./
 COPY backend/.mvn .mvn
@@ -39,7 +39,7 @@ RUN java -Djarmode=tools -jar app.jar extract --destination extracted
 # --- 3. The image that runs: a Java runtime and the app, nothing else ---
 # Alpine, not Ubuntu: the same Eclipse Temurin 21 runtime in about a third of the space
 # (ADR 017). The invoice PDFs embed their own fonts, so no system font packages are needed.
-FROM eclipse-temurin:21-jre-alpine
+FROM eclipse-temurin:25-jre-alpine
 # Never run as root: if the app were broken into, the attacker gets a user who owns nothing.
 RUN adduser -S -D -H -u 10001 finbooks
 WORKDIR /app
