@@ -21,3 +21,4 @@ One short file per significant decision: the context, what we chose, and what it
 | [015](015-free-deployment-render-neon.md) | Free deployment on Render and Neon, fast starts on 0.1 CPU (CDS) | Accepted |
 | [016](016-themes-and-design-system.md) | Themes (light/dark, accent, density, sidebar) as CSS variables; shared button, input and card classes | Accepted |
 | [017](017-performance-ledger-paging-indexes-smaller-image.md) | Performance at 10k invoices: paged ledger, organization-scoped ledger queries (V17), lazy pages, a 547 MB Alpine image, k6 | Accepted |
+| [018](018-backups-error-alerts-uptime-security-scans.md) | Nightly encrypted backups, Sentry error alerts, an uptime monitor (with the pool emptying when idle to protect Neon's free hours), Dependabot and CodeQL |

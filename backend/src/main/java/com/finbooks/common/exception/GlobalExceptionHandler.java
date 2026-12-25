@@ -3,6 +3,7 @@ package com.finbooks.common.exception;
 import java.util.LinkedHashMap;
 import java.util.Map;
 
+import io.sentry.Sentry;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.dao.DataIntegrityViolationException;
@@ -82,6 +83,9 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
     @ExceptionHandler(Exception.class)
     public ProblemDetail handleUnexpected(Exception ex) {
         log.error("Unexpected error while handling a request", ex);
+        // An alert with the stack trace, if Sentry is on (SENTRY_DSN); does nothing otherwise.
+        // Only here: the expected errors above (400, 404, 409 ...) are not bugs.
+        Sentry.captureException(ex);
         ProblemDetail problem = ProblemDetail.forStatusAndDetail(
                 HttpStatus.INTERNAL_SERVER_ERROR,
                 "An unexpected error occurred. Please try again later.");

@@ -5,6 +5,7 @@ import './index.css'
 import App from './App.jsx'
 import AuthProvider from './auth/AuthProvider'
 import ThemeProvider from './theme/ThemeProvider'
+import { startMonitoring } from './monitoring'
 
 // BrowserRouter keeps the UI in sync with the address bar (/customers, /vendors, ...)
 // without reloading the page. ThemeProvider holds the Appearance choices (light/dark, accent ...);
@@ -20,3 +21,6 @@ createRoot(document.getElementById('root')).render(
     </ThemeProvider>
   </StrictMode>,
 )
+
+// Error alerts on the live site only (a no-op without a DSN); loaded after the first render.
+startMonitoring()

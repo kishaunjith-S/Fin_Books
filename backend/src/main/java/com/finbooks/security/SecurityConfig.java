@@ -1,5 +1,6 @@
 package com.finbooks.security;
 
+import java.net.URI;
 import java.nio.charset.StandardCharsets;
 import java.time.Clock;
 import java.util.Base64;
@@ -72,6 +73,27 @@ public class SecurityConfig {
             "frame-ancestors 'none'");
 
     /**
+     * The policy above, plus the Sentry address the browser may send error reports to when
+     * Sentry is on (ADR 018). Only that one host is added, and only to connect-src: the page
+     * still loads scripts from this address alone. A DSN that does not parse adds nothing.
+     */
+    static String contentSecurityPolicy(String sentryDsn) {
+        if (sentryDsn == null || sentryDsn.isBlank()) {
+            return CONTENT_SECURITY_POLICY;
+        }
+        try {
+            URI dsn = URI.create(sentryDsn.trim());
+            String host = dsn.getHost();
+            if (!"https".equals(dsn.getScheme()) || host == null || !host.matches("[A-Za-z0-9.-]+")) {
+                return CONTENT_SECURITY_POLICY;
+            }
+            return CONTENT_SECURITY_POLICY.replace("connect-src 'self'", "connect-src 'self' https://" + host);
+        } catch (IllegalArgumentException notAUri) {
+            return CONTENT_SECURITY_POLICY;
+        }
+    }
+
+    /**
      * Who may call what, checked top to bottom; the first matching line decides.
      *
      *   public URLs and invitation links    anyone
@@ -91,8 +113,8 @@ public class SecurityConfig {
      */
 
     @Bean
-    SecurityFilterChain apiSecurity(HttpSecurity http, MembershipCheck membershipCheck)
-            throws Exception {
+    SecurityFilterChain apiSecurity(HttpSecurity http, MembershipCheck membershipCheck,
+            @Value("${sentry.dsn:}") String sentryDsn) throws Exception {
         http
                 .authorizeHttpRequests(auth -> auth
                         .requestMatchers(PUBLIC_URLS).permitAll()
@@ -120,7 +142,7 @@ public class SecurityConfig {
                         // The browser runs only scripts, styles, images and requests from this
                         // address: injected <script> tags, inline handlers and calls to other
                         // sites are refused even if some text slipped through unescaped.
-                        .contentSecurityPolicy(csp -> csp.policyDirectives(CONTENT_SECURITY_POLICY))
+                        .contentSecurityPolicy(csp -> csp.policyDirectives(contentSecurityPolicy(sentryDsn)))
                         // HTTPS only for a year once seen over HTTPS. Spring sends it only on
                         // secure requests; behind the host's proxy, X-Forwarded-Proto says so.
                         .httpStrictTransportSecurity(hsts -> hsts.includeSubDomains(true).maxAgeInSeconds(31_536_000))

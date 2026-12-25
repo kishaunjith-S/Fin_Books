@@ -24,7 +24,8 @@ Last updated: 2026-12-24
 | Done in Phase 10 | 10a: one Docker image (React app + API), `prod` profile, Actuator health checks, JSON logs with request ids, docker compose, tests on Testcontainers, CI builds the image. 10b: per-address rate limits on login, sign-up, refresh and invitations (429), CSP/HSTS/referrer/permissions headers, an append-only audit log with an admin Activity page, nightly clean-up of expired tokens and invitations. 10c: free public deployment at https://fin-books.onrender.com (Render + Neon), deploys only after CI passes, starts in about 70 s on 0.1 CPU, rate limit checked live behind Cloudflare. 10d: measured at 10k invoices, paged account ledger, ledger queries scoped to the organization (V17), lazy-loaded pages, a 547 MB Alpine image, k6 load test |
 | UI redesign | **Done (PR #3)** ([ADR 016](decisions/016-themes-and-design-system.md)): light/dark/system themes, 6 accent colours, compact density, light or dark sidebar, collapsible grouped sidebar, quick-create menu, account menu, Appearance page, skeleton loading, dashboard cards with icons, split-screen login |
 | Mobile layout | **Done (branch `feat/mobile-ui`)**: under 768 px the menu is a slide-in drawer opened from the top bar, lists hide secondary columns (the invoice list becomes two-line rows), invoice lines become cards, wide forms and tables no longer stretch the page |
-| Exact next step | Email sending and stored PDFs |
+| Production quick wins | **Done** ([ADR 018](decisions/018-backups-error-alerts-uptime-security-scans.md)): nightly encrypted database backup (GitHub Actions, 30 days), Sentry error alerts (off until `SENTRY_DSN` is set), connection pool that empties when idle so an uptime monitor cannot use up Neon's free hours, Dependabot and CodeQL |
+| Exact next step | Email sending (password reset, verification, invitations), then emailed invoices and stored PDFs |
 
 ## Roadmap
 
@@ -140,6 +141,12 @@ Last updated: 2026-12-24
 |---|---|---|
 | Phone drawer (`MobileNav`: modal dialog, focus moves in, Escape or a tap outside closes it, the page behind does not scroll), menu button and compact "New" button in the top bar; list columns hidden under 768 px, the invoice list as two-line rows, invoice lines as cards, the accounts, team and journal tables fitted; `fieldset { min-width: 0 }` so a wide table scrolls in its own box | `MobileNav.test.jsx` (4); every page measured at 375 px with no sideways page scroll; desktop checked at 1280 px | this branch |
 
+## Production quick wins (main)
+
+| Task | Verified by | Commit |
+|---|---|---|
+| [ADR 018](decisions/018-backups-error-alerts-uptime-security-scans.md): `.github/workflows/backup.yml` (pg_dump 18, gpg AES-256, 30-day artifact), `codeql.yml`, `dependabot.yml`; Sentry in the backend (`GlobalExceptionHandler` reports 500s; CSP `connect-src` gains only the DSN's host) and the browser (`monitoring.js`, lazy 31 KB, errors only, no personal data); `SENTRY_DSN` as a Docker build argument; Hikari `minimum-idle=0`, `idle-timeout=60s` in `prod`; deployment guide section 3 with set-up and restore steps | Backup dry run on a throwaway PostgreSQL 18 (5,000 rows restored, totals equal, wrong passphrase refused); `ContentSecurityPolicyTest` (8); `monitoring.test.js` (3); the image in Docker: CSP has the Sentry host, DSN built into the page, 0 database connections after a minute of liveness pings, new connection in 28 ms; backend 321/321, frontend 148/148 | this commit |
+
 ## Dependencies introduced
 
 | Where | Dependency | Why |
@@ -151,6 +158,8 @@ Last updated: 2026-12-24
 | backend | spring-boot-starter-flyway + flyway-database-postgresql | schema migrations |
 | backend | postgresql (runtime) | JDBC driver |
 | backend | openpdf 3.0.8 (LGPL 2.1 / MPL 2.0) | invoice PDFs; 3.0.x is the newest line for Java 21 (4.x needs Java 25) |
+| backend | sentry-spring-boot-4-starter 8.69 (MIT) | error alerts, only when `SENTRY_DSN` is set (ADR 018) |
+| frontend | @sentry/react 11 (MIT) | browser error alerts, loaded lazily on the live site only (ADR 018) |
 | backend | spring-boot-starter-security, spring-boot-starter-oauth2-resource-server (Spring Security 7.2, Nimbus JOSE + JWT 10.9) | logins, JWT signing and checking, bcrypt |
 | backend | spring-boot-starter-security-test (test) | security test support |
 | backend | spring-boot-starter-actuator | health checks for the host (only `health` exposed) |
@@ -235,5 +244,5 @@ GitHub Actions ([.github/workflows/ci.yml](../.github/workflows/ci.yml)) runs th
 | Backend | `RateLimitFilterTest`, `ProxyAndHeadersTest`, `AuditFlowTest`, `AuditLogTest`, `NightlyCleanupTest` | ✅ 15/15 passing |
 | Backend | `LazyStartupTest` | ✅ 1/1 passing |
 | Backend | `CloudflareClientAddressTest` | ✅ 1/1 passing |
-| **Backend total** | | **✅ 312/312** |
-| Frontend | validation, Pagination, vendor list/form, item form logic, item list/form, invoice form logic, invoice list, invoice editor and view, PDF download, payment form logic, record payment, payment view, expense form logic, expense form, expense categories, API client token refresh, sign-up form logic, login and route guard, auth provider, team page, invite page, role visibility, organization switcher, report periods, CSV, dashboard, reports page, chart of accounts, account ledger, manual journals, theme options, Appearance page, ledger paging (`npm test`) | ✅ 145/145 passing |
+| **Backend total** | | **✅ 321/321** |
+| Frontend | validation, Pagination, vendor list/form, item form logic, item list/form, invoice form logic, invoice list, invoice editor and view, PDF download, payment form logic, record payment, payment view, expense form logic, expense form, expense categories, API client token refresh, sign-up form logic, login and route guard, auth provider, team page, invite page, role visibility, organization switcher, report periods, CSV, dashboard, reports page, chart of accounts, account ledger, manual journals, theme options, Appearance page, ledger paging (`npm test`) | ✅ 148/148 passing |

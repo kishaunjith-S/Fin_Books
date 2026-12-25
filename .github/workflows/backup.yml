@@ -1,0 +1,73 @@
+# A nightly copy of the production database, encrypted, kept for 30 days.
+#
+# Neon's free plan can restore the database only to a point in the last 6 hours, so a mistake
+# noticed the next morning could not be undone without this. How to restore: docs/deployment.md.
+#
+# Two repository secrets (Settings > Secrets and variables > Actions), set by the owner:
+#   BACKUP_DATABASE_URL  the Neon connection string (postgresql://user:password@host/db?sslmode=require)
+#   BACKUP_PASSPHRASE    a long random passphrase; keep a copy outside GitHub, or the backups
+#                        cannot be opened
+#
+# The repository is public, and anyone signed in to GitHub can download a public repository's
+# workflow artifacts. That is why the file is encrypted (AES-256) before it is uploaded, and
+# why the unencrypted dump never leaves the runner.
+name: Database backup
+
+on:
+  schedule:
+    - cron: '30 21 * * *'   # 03:00 in India, before the app's own 03:30 clean-up
+  workflow_dispatch:         # "Run workflow" button, for a backup on demand
+
+concurrency:
+  group: database-backup
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  backup:
+    name: Dump, encrypt and keep
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Check the secrets are set
+        env:
+          DATABASE_URL: ${{ secrets.BACKUP_DATABASE_URL }}
+          PASSPHRASE: ${{ secrets.BACKUP_PASSPHRASE }}
+        run: |
+          if [ -z "$DATABASE_URL" ] || [ -z "$PASSPHRASE" ]; then
+            echo "::error::Set BACKUP_DATABASE_URL and BACKUP_PASSPHRASE in the repository's Actions secrets."
+            exit 1
+          fi
+
+      # pg_dump must be at least as new as the server (Neon runs PostgreSQL 18), so it runs from
+      # the official postgres:18 image rather than the older client on the runner. The custom
+      # format is compressed and lets pg_restore pick single tables if ever needed.
+      - name: Dump the database
+        env:
+          DATABASE_URL: ${{ secrets.BACKUP_DATABASE_URL }}
+        run: |
+          docker run --rm -e DATABASE_URL postgres:18-alpine \
+            sh -c 'pg_dump --format=custom --no-owner --no-privileges --dbname="$DATABASE_URL"' > fin_books.dump
+          test -s fin_books.dump
+          echo "Dump size: $(du -h fin_books.dump | cut -f1)"
+
+      - name: Encrypt it
+        env:
+          PASSPHRASE: ${{ secrets.BACKUP_PASSPHRASE }}
+        run: |
+          name="fin_books-$(date -u +%Y-%m-%dT%H%MZ).dump.gpg"
+          printf '%s' "$PASSPHRASE" | gpg --batch --yes --pinentry-mode loopback --passphrase-fd 0 \
+            --symmetric --cipher-algo AES256 --output "$name" fin_books.dump
+          shred -u fin_books.dump
+          echo "BACKUP_FILE=$name" >> "$GITHUB_ENV"
+
+      - name: Keep it for 30 days
+        uses: actions/upload-artifact@v7
+        with:
+          name: ${{ env.BACKUP_FILE }}
+          path: ${{ env.BACKUP_FILE }}
+          retention-days: 30
+          if-no-files-found: error
+          compression-level: 0   # already compressed and encrypted

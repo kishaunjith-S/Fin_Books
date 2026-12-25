@@ -45,6 +45,13 @@
 			<artifactId>spring-boot-starter-actuator</artifactId>
 		</dependency>
 
+		<!-- Error alerts: sends unexpected errors to Sentry, only when SENTRY_DSN is set (ADR 018) -->
+		<dependency>
+			<groupId>io.sentry</groupId>
+			<artifactId>sentry-spring-boot-4-starter</artifactId>
+			<version>8.69.1</version>
+		</dependency>
+
 		<!-- Database: JPA/Hibernate for Java <-> table mapping, Flyway for schema migrations -->
 		<dependency>
 			<groupId>org.springframework.boot</groupId>

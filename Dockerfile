@@ -14,7 +14,11 @@ WORKDIR /app/frontend
 COPY frontend/package.json frontend/package-lock.json ./
 RUN npm ci
 COPY frontend/ ./
-RUN npm run build
+# Error alerts (ADR 018): the live site's SENTRY_DSN, which Render passes to the build as a build
+# argument, is built into the page as VITE_SENTRY_DSN. Empty (no alerts) everywhere else.
+# A DSN is not a secret: it only allows sending error reports, and every visitor's browser sees it.
+ARG SENTRY_DSN=""
+RUN VITE_SENTRY_DSN="$SENTRY_DSN" npm run build
 
 # --- 2. Build the Spring Boot jar, with the React files inside it ---
 FROM eclipse-temurin:21-jdk AS backend

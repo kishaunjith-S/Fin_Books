@@ -43,10 +43,56 @@ The tables are created by the app itself: Flyway runs every migration on the fir
 
 From then on, every push to `main` deploys by itself, but only once all GitHub Actions checks on that commit passed (`autoDeployTrigger: checksPass`).
 
+## 3. Backups, error alerts and uptime
+
+All free, all optional. Without them the app still works ([ADR 018](decisions/018-backups-error-alerts-uptime-security-scans.md)).
+
+### Nightly backup (GitHub)
+1. In Neon: **Connect**, copy the connection string (`postgresql://…?sslmode=require`).
+2. Make a long random passphrase (a password manager can make one). **Save a copy outside GitHub**: without it, the backups cannot be opened.
+3. On GitHub, open the repository's **Settings → Secrets and variables → Actions → New repository secret** and add two secrets:
+   - `BACKUP_DATABASE_URL`: the connection string
+   - `BACKUP_PASSPHRASE`: the passphrase
+4. Open **Actions → Database backup → Run workflow** to try it. It then runs every night at 03:00 India time, and each run keeps an encrypted file under the run's **Artifacts** for 30 days.
+
+**To restore** (into a new Neon branch first, never straight over the live data):
+1. Download the artifact (a zip) and unzip it.
+2. Decrypt it. Git Bash includes `gpg`, which asks for the passphrase:
+   ```
+   gpg --output fin_books.dump --decrypt fin_books-<date>.dump.gpg
+   ```
+3. In Neon, **Branches → New branch** and copy that branch's connection string.
+4. Restore into it:
+   ```
+   pg_restore --no-owner --clean --if-exists --dbname "<branch connection string>" fin_books.dump
+   ```
+   The `postgres:18` Docker image has `pg_restore` if it is not installed.
+5. Check the data. Then point Render's `DB_URL` at the branch, or copy the tables you need back.
+
+### Error alerts (Sentry)
+1. Sign up at https://sentry.io (free Developer plan, no card) and create a **React** project. One project receives errors from both the API and the browser.
+2. Copy its **DSN** (Settings → Client Keys).
+3. In Render, open the service's **Environment** and add `SENTRY_DSN` with that value, then save and redeploy.
+   - The backend reads it when it starts.
+   - The Docker build reads it too and builds it into the page.
+   - The browser policy then lets the page send reports to that one Sentry host.
+
+Only unexpected errors (500s and uncaught browser errors) are sent, with no IP addresses, cookies or request bodies.
+
+### Uptime monitor (UptimeRobot)
+1. Sign up at https://uptimerobot.com (free plan).
+2. Add an **HTTP(s)** monitor with:
+   - URL: `https://<your app>.onrender.com/actuator/health/liveness`
+   - Interval: **5 minutes**
+   - Alert: your email
+3. It emails you when the site is down. As a side effect, it keeps the free service awake, so visitors no longer wait about 2 minutes for it to start.
+   - One service running all month uses about 744 of Render's 750 free hours, so do this for **one** free service only.
+   - The database still sleeps: the liveness check does not touch it, and the app closes idle database connections after a minute, so Neon's free compute hours are not used up.
+
 ## When something goes wrong
 
 - **Logs:** the service's **Logs** tab. They are JSON lines; each request has a `requestId`, which is also in the response's `X-Request-Id` header.
 - **Roll back a bad deploy:** **Deploys** → the last good deploy → **Rollback**. Rolling back turns auto-deploy off; turn it on again under **Settings** once a fix is pushed. Database migrations are not undone by a rollback. Flyway only moves forward, so a migration that broke something needs a new migration that fixes it. A free service keeps old builds for 7 days.
 - **The deploy fails health checks:** Render waits up to 15 minutes for `/actuator/health/liveness`. The usual cause is a wrong `DB_URL`, user or password: the logs show Flyway failing to connect. Correct it under **Environment**, then **Manual Deploy → Deploy latest commit**.
 - **Suspended:** the free hours (750 a month, enough for one app running all month) or the bandwidth ran out. It comes back on the 1st of next month; nothing is charged.
-- **Database backups:** Neon's free plan can restore the database to an earlier moment within a short window (see Neon's *Backup & restore* page for the current window). It is a demo: keep nothing there you cannot lose.
+- **Database backups:** Neon's free plan can restore only to a point in the last 6 hours. For anything older, use the nightly backup (section 3).
