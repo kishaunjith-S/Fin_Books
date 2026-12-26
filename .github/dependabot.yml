@@ -13,6 +13,11 @@ updates:
     groups:
       backend-minor-and-patch:
         update-types: [minor, patch]
+    ignore:
+      # OpenPDF 4 is compiled for Java 25 (class version 69) and cannot be used on Java 21.
+      # Remove this when the backend moves to Java 25.
+      - dependency-name: com.github.librepdf:openpdf
+        versions: [">= 4.0.0"]
     open-pull-requests-limit: 5
 
   - package-ecosystem: npm

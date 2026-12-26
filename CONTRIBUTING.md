@@ -12,6 +12,10 @@ Thanks for taking an interest. Fin_Books is a learning and portfolio project, bu
 
 Follow [docs/development.md](docs/development.md): PostgreSQL 18, Java 21 and Node 24 locally, or Docker for the whole stack. The backend tests run on a throwaway PostgreSQL in Docker (Testcontainers).
 
+## Finding your way around
+
+[docs/codebase-guide.md](docs/codebase-guide.md) maps the repository: which document answers which question, where the code for each feature lives, and the steps for common changes. If you work with an AI coding agent, point it at [AGENTS.md](AGENTS.md).
+
 ## Making a change
 
 1. Fork the repository and create a branch from `main` (`feat/short-name`, `fix/short-name`).
