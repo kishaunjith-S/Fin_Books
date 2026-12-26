@@ -7,7 +7,7 @@
 # and has less in it to attack.
 
 # --- 1. Build the React app (frontend/dist) ---
-FROM node:24-alpine AS frontend
+FROM node:26-alpine AS frontend
 WORKDIR /app/frontend
 # Dependencies first: Docker reuses this layer while package*.json is unchanged,
 # so a code change does not download every package again.
