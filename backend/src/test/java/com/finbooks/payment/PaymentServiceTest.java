@@ -2,6 +2,7 @@ package com.finbooks.payment;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.assertj.core.api.Assertions.catchThrowable;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.ArgumentMatchers.anyMap;
@@ -13,8 +14,10 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 import java.math.BigDecimal;
+import java.time.Clock;
 import java.time.Instant;
 import java.time.LocalDate;
+import java.time.ZoneOffset;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -51,6 +54,9 @@ class PaymentServiceTest {
 
     private static final Long ORG_ID = 1L;
     private static final LocalDate DEC_23 = LocalDate.of(2026, 12, 23);
+    // 19:00 UTC on 25 December is 00:30 on 26 December in India: the server's date and the
+    // business date differ, which is when a "future date" check must use India's date.
+    private static final Clock AT_0030_IN_INDIA = Clock.fixed(Instant.parse("2026-12-25T19:00:00Z"), ZoneOffset.UTC);
 
     @Mock
     private LedgerService ledgerService;
@@ -77,7 +83,7 @@ class PaymentServiceTest {
     @BeforeEach
     void setUp() {
         paymentService = new PaymentService(paymentRepository, invoiceService, customerService,
-                organizationService, () -> ORG_ID, ledgerService, auditLog);
+                organizationService, () -> ORG_ID, ledgerService, auditLog, AT_0030_IN_INDIA);
         organization = new Organization("Demo Company", null, "29", "INR");
         acme = new Customer(organization);
         acme.setDisplayName("Acme Private Limited");
@@ -144,12 +150,24 @@ class PaymentServiceTest {
     @Test
     void paymentDateCannotBeInTheFuture() {
         when(customerService.getCustomerForInvoice(75L)).thenReturn(acme);
-        PaymentRequest tomorrow = new PaymentRequest(75L, LocalDate.now().plusDays(1), new BigDecimal("100"),
+        PaymentRequest tomorrow = new PaymentRequest(75L, LocalDate.of(2026, 12, 27), new BigDecimal("100"),
                 PaymentMode.CASH, null, null, List.of(share(9, "100")));
 
         assertThatThrownBy(() -> paymentService.recordPayment(tomorrow))
                 .isInstanceOf(BadRequestException.class)
                 .hasMessage("The payment date cannot be in the future");
+    }
+
+    @Test
+    void todayInIndiaIsNotTheFutureEvenWhileTheServersDateIsStillYesterday() {
+        when(customerService.getCustomerForInvoice(75L)).thenReturn(acme);
+        PaymentRequest today = new PaymentRequest(75L, LocalDate.of(2026, 12, 26), new BigDecimal("100"),
+                PaymentMode.CASH, null, null, List.of(share(9, "100")));
+
+        // The mocks stop it later (no invoice 9); it only must not be refused as a future date.
+        assertThat(catchThrowable(() -> paymentService.recordPayment(today)))
+                .satisfiesAnyOf(error -> assertThat(error).isNull(),
+                        error -> assertThat(error).hasMessageNotContaining("future"));
     }
 
     @Test
