@@ -1,6 +1,6 @@
 # Fin_Books Progress Tracker
 
-Last updated: 2026-12-24
+Last updated: 2026-12-26
 
 ## Current position
 
@@ -25,6 +25,7 @@ Last updated: 2026-12-24
 | UI redesign | **Done (PR #3)** ([ADR 016](decisions/016-themes-and-design-system.md)): light/dark/system themes, 6 accent colours, compact density, light or dark sidebar, collapsible grouped sidebar, quick-create menu, account menu, Appearance page, skeleton loading, dashboard cards with icons, split-screen login |
 | Mobile layout | **Done (branch `feat/mobile-ui`)**: under 768 px the menu is a slide-in drawer opened from the top bar, lists hide secondary columns (the invoice list becomes two-line rows), invoice lines become cards, wide forms and tables no longer stretch the page |
 | Production quick wins | **Done** ([ADR 018](decisions/018-backups-error-alerts-uptime-security-scans.md)): nightly encrypted database backup (GitHub Actions, 30 days), Sentry error alerts (off until `SENTRY_DSN` is set), connection pool that empties when idle so an uptime monitor cannot use up Neon's free hours, Dependabot and CodeQL |
+| Contributor docs | **Done**: [codebase guide](codebase-guide.md) (where to find what, module and screen maps, steps for common changes) and [AGENTS.md](../AGENTS.md) for coding agents |
 | Exact next step | Email sending (password reset, verification, invitations), then emailed invoices and stored PDFs |
 
 ## Roadmap

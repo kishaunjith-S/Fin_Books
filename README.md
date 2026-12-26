@@ -128,10 +128,12 @@ To work on the code (run the backend and frontend separately, run the tests), fo
 | Guide | What it covers |
 |---|---|
 | [Developer guide](docs/development.md) | Setting up, running and testing the backend and frontend; CI |
+| [Codebase guide](docs/codebase-guide.md) | Where to find what: a lookup table, module and screen maps, steps for common changes |
+| [AGENTS.md](AGENTS.md) | Instructions for AI coding agents working on the project |
 | [Deployment guide](docs/deployment.md) | Free hosting on Render and Neon, step by step; rollback |
 | [Architecture](docs/architecture.md) | How the pieces fit together |
 | [Database design](docs/database-design.md) | Tables, conventions and the ledger |
-| [Decision records](docs/decisions/) | Why each big choice was made (15 records) |
+| [Decision records](docs/decisions/) | Why each big choice was made (18 records) |
 | [Progress](docs/progress.md) | What is done, what is next, known issues |
 | [Project guidelines](PROJECT_GUIDELINES.md) | The rules this codebase follows |
 
