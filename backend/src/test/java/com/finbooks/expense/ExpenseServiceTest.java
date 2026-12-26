@@ -2,6 +2,7 @@ package com.finbooks.expense;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.assertj.core.api.Assertions.catchThrowable;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.never;
 import static org.mockito.ArgumentMatchers.eq;
@@ -10,7 +11,10 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 import java.math.BigDecimal;
+import java.time.Clock;
+import java.time.Instant;
 import java.time.LocalDate;
+import java.time.ZoneOffset;
 import java.util.Optional;
 
 import org.junit.jupiter.api.BeforeEach;
@@ -42,6 +46,9 @@ class ExpenseServiceTest {
 
     private static final Long ORG_ID = 1L;
     private static final LocalDate DEC_23 = LocalDate.of(2026, 12, 23);
+    // 19:00 UTC on 25 December is 00:30 on 26 December in India: the server's date and the
+    // business date differ, which is when a "future date" check must use India's date.
+    private static final Clock AT_0030_IN_INDIA = Clock.fixed(Instant.parse("2026-12-25T19:00:00Z"), ZoneOffset.UTC);
     // The organization is in Karnataka (29). Whether it has a GSTIN does not matter for
     // expenses: an unregistered business still pays the GST its vendors charge.
     private static final OrganizationResponse KARNATAKA =
@@ -72,7 +79,7 @@ class ExpenseServiceTest {
     @BeforeEach
     void setUp() {
         expenseService = new ExpenseService(expenseRepository, categoryService, vendorService,
-                organizationService, () -> ORG_ID, ledgerService, auditLog);
+                organizationService, () -> ORG_ID, ledgerService, auditLog, AT_0030_IN_INDIA);
         organization = new Organization("Demo Company", null, "29", "INR");
         travel = category(3L, "Travel");
     }
@@ -157,7 +164,7 @@ class ExpenseServiceTest {
 
     @Test
     void expenseDateCannotBeInTheFuture() {
-        ExpenseRequest tomorrow = new ExpenseRequest(LocalDate.now().plusDays(1), 3L, null, null,
+        ExpenseRequest tomorrow = new ExpenseRequest(LocalDate.of(2026, 12, 27), 3L, null, null,
                 BigDecimal.TEN, BigDecimal.ZERO, PaymentMode.CASH, null, null);
         when(organizationService.getCurrentOrganizationReference()).thenReturn(organization);
 
@@ -165,6 +172,18 @@ class ExpenseServiceTest {
                 .isInstanceOf(BadRequestException.class)
                 .hasMessage("The expense date cannot be in the future");
         verify(expenseRepository, never()).save(any());
+    }
+
+    @Test
+    void todayInIndiaIsNotTheFutureEvenWhileTheServersDateIsStillYesterday() {
+        ExpenseRequest today = new ExpenseRequest(LocalDate.of(2026, 12, 26), 3L, null, null,
+                BigDecimal.TEN, BigDecimal.ZERO, PaymentMode.CASH, null, null);
+        when(organizationService.getCurrentOrganizationReference()).thenReturn(organization);
+
+        // The mocks may stop it later; it only must not be refused as a future date.
+        assertThat(catchThrowable(() -> expenseService.createExpense(today)))
+                .satisfiesAnyOf(error -> assertThat(error).isNull(),
+                        error -> assertThat(error).hasMessageNotContaining("future"));
     }
 
     @Test

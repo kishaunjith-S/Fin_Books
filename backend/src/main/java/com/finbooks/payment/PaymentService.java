@@ -2,6 +2,7 @@ package com.finbooks.payment;
 
 import java.math.BigDecimal;
 import java.math.RoundingMode;
+import java.time.Clock;
 import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
@@ -20,6 +21,7 @@ import com.finbooks.audit.AuditAction;
 import com.finbooks.audit.AuditEntity;
 import com.finbooks.audit.AuditLog;
 import com.finbooks.common.exception.BadRequestException;
+import com.finbooks.common.time.IndianDates;
 import com.finbooks.common.exception.ResourceNotFoundException;
 import com.finbooks.common.payment.PaymentMode;
 import com.finbooks.common.response.PageResponse;
@@ -50,6 +52,7 @@ public class PaymentService {
     private final CurrentOrganizationProvider currentOrganizationProvider;
     private final LedgerService ledgerService;
     private final AuditLog auditLog;
+    private final Clock clock;
 
     public PaymentService(
             PaymentRepository paymentRepository,
@@ -58,7 +61,8 @@ public class PaymentService {
             OrganizationService organizationService,
             CurrentOrganizationProvider currentOrganizationProvider,
             LedgerService ledgerService,
-            AuditLog auditLog) {
+            AuditLog auditLog,
+            Clock clock) {
         this.paymentRepository = paymentRepository;
         this.invoiceService = invoiceService;
         this.customerService = customerService;
@@ -66,6 +70,7 @@ public class PaymentService {
         this.currentOrganizationProvider = currentOrganizationProvider;
         this.ledgerService = ledgerService;
         this.auditLog = auditLog;
+        this.clock = clock;
     }
 
     @Transactional(readOnly = true)
@@ -109,7 +114,8 @@ public class PaymentService {
     @Transactional
     public PaymentResponse recordPayment(PaymentRequest request) {
         Customer customer = customerService.getCustomerForInvoice(request.customerId());
-        if (request.paymentDate().isAfter(LocalDate.now())) {
+        // India's date, not the server's (UTC): at 00:30 in India, today is already the new day.
+        if (request.paymentDate().isAfter(IndianDates.today(clock))) {
             throw new BadRequestException("The payment date cannot be in the future");
         }
 

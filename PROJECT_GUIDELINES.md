@@ -49,7 +49,7 @@ The rules this codebase follows. Architecture details are in [docs/architecture.
 ## 6. Frontend (React)
 
 - React + Vite + JavaScript. Tailwind CSS, React Router and Recharts are added when first needed.
-- Code organized by feature (`src/features/<feature>/`), shared UI in `src/components/`.
+- Screens organized by feature (`src/pages/<feature>/`), API calls in `src/api/<module>.js`, shared UI in `src/components/`, shared logic in `src/hooks/`.
 - All backend calls go through `src/api/client.js` with relative `/api` URLs.
 - No hardcoded data in place of real backend integration.
 - Frontend validation is for user experience; the backend remains the authority.
@@ -74,6 +74,7 @@ Keep these current when something changes:
 - [docs/architecture.md](docs/architecture.md)
 - [docs/database-design.md](docs/database-design.md)
 - [docs/progress.md](docs/progress.md): progress tracker
+- [docs/codebase-guide.md](docs/codebase-guide.md) and [AGENTS.md](AGENTS.md): where things live
 - [docs/decisions/](docs/decisions/): one record per significant decision
 
 ## 10. Shortcuts

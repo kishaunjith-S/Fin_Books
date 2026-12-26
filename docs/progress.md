@@ -1,6 +1,6 @@
 # Fin_Books Progress Tracker
 
-Last updated: 2026-12-24
+Last updated: 2026-12-26
 
 ## Current position
 
@@ -25,6 +25,7 @@ Last updated: 2026-12-24
 | UI redesign | **Done (PR #3)** ([ADR 016](decisions/016-themes-and-design-system.md)): light/dark/system themes, 6 accent colours, compact density, light or dark sidebar, collapsible grouped sidebar, quick-create menu, account menu, Appearance page, skeleton loading, dashboard cards with icons, split-screen login |
 | Mobile layout | **Done (branch `feat/mobile-ui`)**: under 768 px the menu is a slide-in drawer opened from the top bar, lists hide secondary columns (the invoice list becomes two-line rows), invoice lines become cards, wide forms and tables no longer stretch the page |
 | Production quick wins | **Done** ([ADR 018](decisions/018-backups-error-alerts-uptime-security-scans.md)): nightly encrypted database backup (GitHub Actions, 30 days), Sentry error alerts (off until `SENTRY_DSN` is set), connection pool that empties when idle so an uptime monitor cannot use up Neon's free hours, Dependabot and CodeQL |
+| Contributor docs | **Done**: [codebase guide](codebase-guide.md) (where to find what, module and screen maps, steps for common changes) and [AGENTS.md](../AGENTS.md) for coding agents |
 | Exact next step | Email sending (password reset, verification, invitations), then emailed invoices and stored PDFs |
 
 ## Roadmap
@@ -145,7 +146,8 @@ Last updated: 2026-12-24
 
 | Task | Verified by | Commit |
 |---|---|---|
-| [ADR 018](decisions/018-backups-error-alerts-uptime-security-scans.md): `.github/workflows/backup.yml` (pg_dump 18, gpg AES-256, 30-day artifact), `codeql.yml`, `dependabot.yml`; Sentry in the backend (`GlobalExceptionHandler` reports 500s; CSP `connect-src` gains only the DSN's host) and the browser (`monitoring.js`, lazy 31 KB, errors only, no personal data); `SENTRY_DSN` as a Docker build argument; Hikari `minimum-idle=0`, `idle-timeout=60s` in `prod`; deployment guide section 3 with set-up and restore steps | Backup dry run on a throwaway PostgreSQL 18 (5,000 rows restored, totals equal, wrong passphrase refused); `ContentSecurityPolicyTest` (8); `monitoring.test.js` (3); the image in Docker: CSP has the Sentry host, DSN built into the page, 0 database connections after a minute of liveness pings, new connection in 28 ms; backend 321/321, frontend 148/148 | this commit |
+| [ADR 018](decisions/018-backups-error-alerts-uptime-security-scans.md): `.github/workflows/backup.yml` (pg_dump 18, gpg AES-256, 30-day artifact), `codeql.yml`, `dependabot.yml`; Sentry in the backend (`GlobalExceptionHandler` reports 500s; CSP `connect-src` gains only the DSN's host) and the browser (`monitoring.js`, lazy 31 KB, errors only, no personal data); `SENTRY_DSN` as a Docker build argument; Hikari `minimum-idle=0`, `idle-timeout=60s` in `prod`; deployment guide section 3 with set-up and restore steps | Backup dry run on a throwaway PostgreSQL 18 (5,000 rows restored, totals equal, wrong passphrase refused); `ContentSecurityPolicyTest` (8); `monitoring.test.js` (3); the image in Docker: CSP has the Sentry host, DSN built into the page, 0 database connections after a minute of liveness pings, new connection in 28 ms; backend 321/321, frontend 148/148 | 906957d |
+| Fix: payments and expenses checked "not in the future" against the server's date (UTC), so between 00:00 and 05:30 in India a payment or expense dated today was refused; both now use India's date (`IndianDates.today(clock)`), like the rest of the app. Found when CI ran at 00:01 India time | `PaymentServiceTest`, `ExpenseServiceTest`: a clock at 00:30 in India accepts today and refuses tomorrow (the payment test fails with the old UTC date); backend 323/323 | this commit |
 
 ## Dependencies introduced
 
@@ -244,5 +246,5 @@ GitHub Actions ([.github/workflows/ci.yml](../.github/workflows/ci.yml)) runs th
 | Backend | `RateLimitFilterTest`, `ProxyAndHeadersTest`, `AuditFlowTest`, `AuditLogTest`, `NightlyCleanupTest` | ✅ 15/15 passing |
 | Backend | `LazyStartupTest` | ✅ 1/1 passing |
 | Backend | `CloudflareClientAddressTest` | ✅ 1/1 passing |
-| **Backend total** | | **✅ 321/321** |
+| **Backend total** | | **✅ 323/323** |
 | Frontend | validation, Pagination, vendor list/form, item form logic, item list/form, invoice form logic, invoice list, invoice editor and view, PDF download, payment form logic, record payment, payment view, expense form logic, expense form, expense categories, API client token refresh, sign-up form logic, login and route guard, auth provider, team page, invite page, role visibility, organization switcher, report periods, CSV, dashboard, reports page, chart of accounts, account ledger, manual journals, theme options, Appearance page, ledger paging (`npm test`) | ✅ 148/148 passing |
