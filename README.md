@@ -79,7 +79,7 @@ Small businesses in India need three things from their accounts: invoices that g
 
 | | |
 |---|---|
-| **Tested** | 321 backend tests on a real PostgreSQL (Testcontainers) and 148 frontend tests; key logic checked with mutation testing |
+| **Tested** | 323 backend tests on a real PostgreSQL (Testcontainers) and 148 frontend tests; key logic checked with mutation testing |
 | **Continuous integration** | Every push and pull request runs the tests, lint, a production build, a secrets check and the Docker image build on GitHub Actions |
 | **Continuous delivery** | Render deploys `main` automatically, but only after every check has passed |
 | **Safe database changes** | Versioned Flyway migrations, plus database-level guards so the books cannot be unbalanced |

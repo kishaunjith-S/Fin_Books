@@ -2,6 +2,7 @@ package com.finbooks.expense;
 
 import java.math.BigDecimal;
 import java.math.RoundingMode;
+import java.time.Clock;
 import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.List;
@@ -18,6 +19,7 @@ import com.finbooks.audit.AuditAction;
 import com.finbooks.audit.AuditEntity;
 import com.finbooks.audit.AuditLog;
 import com.finbooks.common.exception.BadRequestException;
+import com.finbooks.common.time.IndianDates;
 import com.finbooks.common.exception.ResourceNotFoundException;
 import com.finbooks.common.response.PageResponse;
 import com.finbooks.ledger.AccountRef;
@@ -50,6 +52,7 @@ public class ExpenseService {
     private final CurrentOrganizationProvider currentOrganizationProvider;
     private final LedgerService ledgerService;
     private final AuditLog auditLog;
+    private final Clock clock;
 
     public ExpenseService(
             ExpenseRepository expenseRepository,
@@ -58,7 +61,8 @@ public class ExpenseService {
             OrganizationService organizationService,
             CurrentOrganizationProvider currentOrganizationProvider,
             LedgerService ledgerService,
-            AuditLog auditLog) {
+            AuditLog auditLog,
+            Clock clock) {
         this.expenseRepository = expenseRepository;
         this.categoryService = categoryService;
         this.vendorService = vendorService;
@@ -66,6 +70,7 @@ public class ExpenseService {
         this.currentOrganizationProvider = currentOrganizationProvider;
         this.ledgerService = ledgerService;
         this.auditLog = auditLog;
+        this.clock = clock;
     }
 
     @Transactional(readOnly = true)
@@ -164,7 +169,8 @@ public class ExpenseService {
     }
 
     private void applyRequest(Expense expense, ExpenseRequest request) {
-        if (request.expenseDate().isAfter(LocalDate.now())) {
+        // India's date, not the server's (UTC): at 00:30 in India, today is already the new day.
+        if (request.expenseDate().isAfter(IndianDates.today(clock))) {
             throw new BadRequestException("The expense date cannot be in the future");
         }
 
